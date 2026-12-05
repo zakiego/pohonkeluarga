@@ -1,0 +1,23 @@
+---
+title: Configuration
+description: Every environment variable the server reads.
+---
+
+Set these in the `.env` file next to `compose.yaml`.
+
+```bash
+PUBLIC_URL=https://family.example.com
+AUTH_SECRET=0b5d...a long random string
+DATABASE_URL=https://lumbung.example.com/libsql/pohonkeluarga/main/
+DATABASE_AUTH_TOKEN=lmb_...
+SIGNUP=open
+```
+
+| Variable | Required | Default | What it does |
+| --- | --- | --- | --- |
+| `PUBLIC_URL` | Yes | | The address people open. Sign-in cookies and invite links use it. |
+| `AUTH_SECRET` | Yes | | Signs sessions. Use `openssl rand -hex 32`. Changing it signs everyone out. |
+| `DATABASE_URL` | No | `file:./data/pohonkeluarga.db` | A libSQL URL or a local `file:` path |
+| `DATABASE_AUTH_TOKEN` | No | | The token for a libSQL server |
+| `SIGNUP` | No | `open` | `invite` limits sign-up to emails with a pending invite |
+| `PORT` | No | `3000` | The port inside the container |

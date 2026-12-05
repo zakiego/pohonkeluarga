@@ -21,6 +21,7 @@ No: refactors with no visible effect, tests, internal tooling, typo fixes in cod
    - `### People`: people, relationships and their details.
    - `### Tree`: the tree view.
    - `### Sharing`: members, roles and invites.
+   - `### Agents`: the MCP server and its tokens.
    - `### Accounts`: sign-in, sign-up, sessions and language.
    - `### Self-hosting`: the Docker image, config and deploys.
    - `### Site`: the landing page and the docs.

@@ -1,0 +1,29 @@
+---
+title: Overview
+description: Pohon Keluarga is a self-hosted family tree your whole family keeps together, with relatives named the Indonesian way and an MCP server for agents.
+---
+
+<Callout type="info" title="Experimental">
+  Pohon Keluarga is still early. Things may change between releases, so keep a backup of your database.
+</Callout>
+
+Pohon Keluarga ("family tree" in Indonesian) is a web app for keeping a family tree with the people in it. You add people, link parents, children and partners, and see everyone on one canvas. Each card says how that person is related to whoever you're looking from: Kakek, Bibi, Sepupu, Besan.
+
+It runs as one Docker container. Data lives in SQLite, either a local file or a libSQL server you point it at. The [quickstart](/docs/quickstart) takes it from zero to a first tree.
+
+<ArchitectureDiagram>
+  Browsers and agents reach the Pohon Keluarga container through your proxy or tunnel. The container serves the app, this site and the MCP endpoint, and stores everything in one SQLite database over libSQL.
+</ArchitectureDiagram>
+
+## What it does
+
+- Draws the tree. Generations go top to bottom, partners sit side by side, and smooth lines join parents to children. See [The tree](/docs/tree).
+- Names relatives. Pick anyone as the center, and every card renames itself from their point of view. See [Kinship names](/docs/kinship).
+- Keeps dates honest. A birth date can be a year (`1950`), a month (`1950-08`) or a full date (`1950-08-17`).
+- Shares safely. Every tree is private. Owners invite relatives as viewers or editors. See [Sharing](/docs/sharing).
+- Talks to agents. Claude and other MCP clients can read and add relatives with a personal token. See [MCP](/docs/mcp).
+
+## What it isn't
+
+- Not a hosted genealogy service. You run it, and your family's data stays on your machine.
+- Not a DNA or record-search tool. It holds what your family knows and writes down.

@@ -1,0 +1,40 @@
+---
+title: MCP
+description: Let Claude and other agents read and edit your family trees through the MCP server.
+---
+
+Pohon Keluarga runs a [Model Context Protocol](https://modelcontextprotocol.io) server at `/api/mcp`. An agent connected to it can look people up, explain how two people are related, and add relatives for you.
+
+<McpDiagram>
+  Your agent sends each call with a bearer token. The server finds the token's owner, checks their role in the tree, and then reads or writes with the same rules as the app.
+</McpDiagram>
+
+## Connect Claude Code
+
+1. In the app, open **Pengaturan** (Settings) from the account menu.
+2. Under **Akses MCP**, name a token and choose **Buat token**. Copy it now, it's shown once.
+3. Add the server:
+
+```bash
+claude mcp add --transport http pohonkeluarga https://pohonkeluarga.zakiego.com/api/mcp \
+  --header "Authorization: Bearer pk_your_token"
+```
+
+Use your own host in place of `pohonkeluarga.zakiego.com` when you self-host.
+
+## Tools
+
+| Tool | Does |
+| --- | --- |
+| `list_trees` | Your trees, your role in each, and how many people they hold |
+| `create_tree` | A new tree you own |
+| `find_people` | Search by name or nickname |
+| `get_tree` | Everyone in a tree, with parent and partner links |
+| `get_person` | One person with parents, partners, children and siblings, each labeled in Indonesian and English |
+| `relationship_between` | What one person calls another, like `Mertua` or `Father-in-law` |
+| `add_person` | Add someone, optionally linked as a parent, child or partner |
+| `update_person` | Change only the fields you pass |
+| `link_parent` | Record a parent and child (biological, adopted or step) |
+| `link_partners` | Record a marriage, with optional start and end |
+
+A token acts as you. Trees where you're a viewer stay read-only through MCP too. Revoke a token from the same settings page and it stops working at once.
