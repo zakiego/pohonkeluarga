@@ -10,6 +10,10 @@ const toggleVariants = cva(
       variant: {
         default: "bg-transparent",
         outline: "border border-input bg-transparent hover:bg-muted",
+        // A chip inside a recessed track (the group draws the track), the
+        // same look as the default tabs. The pressed one rises.
+        segmented:
+          "rounded-md text-foreground/60 hover:bg-transparent hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-foreground/10 dark:text-muted-foreground dark:hover:text-foreground dark:aria-pressed:bg-input/30 dark:aria-pressed:text-foreground dark:aria-pressed:ring-input",
       },
       size: {
         default:
