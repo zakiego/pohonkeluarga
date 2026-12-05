@@ -9,6 +9,9 @@ apps/app     the product: TanStack Start (React, server functions), Drizzle on l
              Better Auth email and password, shadcn on ui-sdk. Served under /app
 apps/site    the landing page and the docs (Next.js static export with Fumadocs),
              copied into the app's public assets at build time so one server serves both
+apps/desktop the desktop app (MyGo, Go plus a webview): its sign-in screen reuses apps/app's
+             components and messages, then the window shows the web app, signed in
+             through the device flow (apps/app/src/server/desktop-auth.ts)
 docs/        design contracts and the style docs
 scripts/     the combined build (build.sh), worktree setup and cleanup, the style check, the release script
 ```
@@ -49,6 +52,7 @@ CI (`.github/workflows/ci.yml`) runs these on every push and pull request. Run t
 ```bash
 cd apps/app && pnpm exec tsc --noEmit      # app typecheck
 cd apps/app && pnpm exec vitest run        # app tests
+cd apps/desktop && pnpm exec tsc -p tsconfig.json && go vet ./... && go test ./...   # desktop app
 bash scripts/build.sh                      # site build, then the app with the site inside
 bash scripts/check-style.sh                # writing rules, from the root
 node scripts/release.ts check              # changelog and version agree
@@ -56,6 +60,8 @@ node scripts/release.ts suggest            # the bump Unreleased calls for
 ```
 
 ## Versions and changelog
+
+The desktop app versions on its own: `apps/desktop/mygo.config.ts` and `package.json`, `apps/desktop/CHANGELOG.md`, tags `desktop-vX.Y.Z` and `.github/workflows/release-desktop.yml`. The rest of this section is the web app's.
 
 - SemVer. The version lives only in the root `package.json` `"version"`. It is `0.0.0` until the first release, which is `0.1.0`.
 - The changelog is `apps/site/content/docs/changelog.mdx` (https://pohonkeluarga.zakiego.com/docs/changelog). Every user-visible PR adds one short line under `## Unreleased` in the same PR, ending with its PR link once the PR is open. `node scripts/release.ts check` fails when the changelog and the version disagree.

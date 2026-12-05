@@ -1,0 +1,45 @@
+---
+title: Desktop app
+description: Use Pohon Keluarga in its own window on macOS, Windows and Linux, signed in from your browser.
+---
+
+The desktop app shows the same family trees as the web app, in its own window. It has no password form: you sign in by approving the app in a browser where you're already signed in.
+
+## Install
+
+Download the app for your system from the [desktop releases](https://github.com/zakiego/pohonkeluarga/releases?q=desktop-v&expanded=true): the `.dmg` for macOS, the `-setup.exe` for Windows, or the `.deb` or `.rpm` for Linux. On macOS you can also install it from a terminal:
+
+```bash
+curl -fsSL https://github.com/zakiego/pohonkeluarga/releases/download/desktop-v0.1.0/install.sh | sh
+```
+
+The app is signed without an Apple Developer ID, so a downloaded `.dmg` asks you to confirm it the first time (right-click the app, then **Open**). The `install.sh` route doesn't ask.
+
+The app updates itself. It checks for a new version after launch, and **Check for Updates** in the app menu checks right away.
+
+## Sign in
+
+1. Open the app and choose **Masuk lewat browser** (Sign in with browser).
+2. Your browser opens the server's `/device` page. Sign in there if you aren't already.
+3. Check that the code on the page is the code in the app, then choose **Setujui** (Approve).
+
+The app opens your trees. It stays signed in for 30 days after you last used it, like a browser does. To sign out, use the account menu, or **Keluar** (Sign Out) in the app menu.
+
+Only approve a code you started from the app yourself. Anyone who gets you to approve their code is signed in as you.
+
+## Your own server
+
+The app signs in to `pohonkeluarga.zakiego.com` unless you pick another server. Choose **Ganti** (Change) under the sign-in button and enter your server's address, like `keluarga.example.com`.
+
+- The server needs HTTPS. Plain `http://` only works for `localhost`, a server on the same computer.
+- The server needs a version with desktop sign-in. An older one shows "This server doesn't support the desktop app yet". Update it and its migrations run on start.
+
+## How sign-in works
+
+The app uses the OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) of the server's Better Auth:
+
+1. The app asks `POST /api/auth/device/code` for a code, with the client id `pohonkeluarga-desktop`.
+2. You approve the code on `/device`, which only works while you're signed in.
+3. The app polls `POST /api/auth/device/token` every 2 seconds. Once you approve, the response sets the same session cookie a browser sign-in sets, and the app puts it in its own web view.
+
+A code expires after 10 minutes. Each approval is its own session, which you can end by signing out of the app.
