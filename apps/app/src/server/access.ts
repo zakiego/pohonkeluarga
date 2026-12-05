@@ -10,7 +10,7 @@ export function roleAtLeast(role: Role, min: Role): boolean {
 }
 
 // A failure the client shows as a message. `code` is a key in the i18n
-// messages under "errors".
+// messages under "errors", and so is `message` when it's a detail code.
 export class AppError extends Error {
   constructor(
     public code: "not_found" | "forbidden" | "invalid" | "conflict",
@@ -22,10 +22,9 @@ export class AppError extends Error {
 
 export type TreeAccess = { db: Db; user: SessionUser; role: Role }
 
-// Every server function that touches a tree calls this first. A tree the user
-// isn't a member of answers not_found, so its existence doesn't leak.
-export async function requireTreeRole(treeId: string, min: Role): Promise<TreeAccess> {
-  const user = await requireUser()
+// A tree the user isn't a member of answers not_found, so its existence
+// doesn't leak.
+export async function treeAccessFor(user: SessionUser, treeId: string, min: Role): Promise<TreeAccess> {
   const db = await getDb()
   const member = await db.query.treeMember.findFirst({
     where: and(eq(treeMember.treeId, treeId), eq(treeMember.userId, user.id)),
@@ -33,4 +32,9 @@ export async function requireTreeRole(treeId: string, min: Role): Promise<TreeAc
   if (!member) throw new AppError("not_found")
   if (!roleAtLeast(member.role, min)) throw new AppError("forbidden")
   return { db, user, role: member.role }
+}
+
+// Every server function that touches a tree calls this first.
+export async function requireTreeRole(treeId: string, min: Role): Promise<TreeAccess> {
+  return treeAccessFor(await requireUser(), treeId, min)
 }
