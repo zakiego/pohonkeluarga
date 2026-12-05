@@ -71,6 +71,14 @@ export function layoutTree(family: Family, rootId: string) {
 
   type Unit = { id: string; partners: string[]; children: { unit: Unit; coParent: string | null }[]; width: number }
 
+  // A child's other parents, biological first, then adopted. Step parents
+  // aren't co-parents: their line comes through the marriage.
+  const otherParents = (kid: string, id: string) =>
+    (family.index.parentsOf.get(kid) ?? [])
+      .filter((l) => l.parentId !== id && l.kind !== "step")
+      .sort((a, b) => Number(a.kind !== "biological") - Number(b.kind !== "biological"))
+      .map((l) => l.parentId)
+
   function build(id: string): Unit {
     used.add(id)
     const partners = partnerIds(family.index, id).filter((p) => !used.has(p) && family.byId.has(p))
@@ -78,12 +86,26 @@ export function layoutTree(family: Family, rootId: string) {
     const kids = childIds(family.index, id)
       .filter((c) => !used.has(c) && family.byId.has(c))
       .sort(byBirth)
+    // A child's other parent who was never recorded as a partner (parents who
+    // didn't marry, or a marriage nobody added yet) still stands beside this
+    // parent, so the child's second line has somewhere to come from.
+    for (const kid of kids) {
+      const others = otherParents(kid, id)
+      // A partner already raising this child (an adoptive or remarried
+      // parent) keeps the line, so birth parents elsewhere stay where they are.
+      if (others.some((p) => partners.includes(p))) continue
+      const other = others[0]
+      if (other && !used.has(other) && family.byId.has(other)) {
+        partners.push(other)
+        used.add(other)
+      }
+    }
     kids.forEach((k) => used.add(k))
     const children = kids.map((kid) => {
       used.delete(kid)
       return {
         unit: build(kid),
-        coParent: parentIds(family.index, kid).find((p) => partners.includes(p)) ?? null,
+        coParent: otherParents(kid, id).find((p) => partners.includes(p)) ?? null,
       }
     })
     const self = CARD_W * (1 + partners.length) + PARTNER_GAP * partners.length
@@ -117,7 +139,8 @@ export function layoutTree(family: Family, rootId: string) {
       if (apart(partner) === 1) {
         const [l, r] = a < b ? [a + CARD_W, b] : [b + CARD_W, a]
         lines.push({ d: `M${l} ${y + CARD_H / 2}H${r}`, kind: "partner" })
-        knots.push({ x: (l + r) / 2, y: y + CARD_H / 2, ended })
+        // A co-parent who isn't a partner gets the line but no heart.
+        if (link) knots.push({ x: (l + r) / 2, y: y + CARD_H / 2, ended })
       } else {
         // A third or fourth partner sits past another card. A straight line
         // would put the heart between two people who aren't partners, so the
@@ -126,7 +149,7 @@ export function layoutTree(family: Family, rootId: string) {
         const lift = 16 + 10 * (apart(partner) - 2)
         const control = y - lift / 0.75
         lines.push({ d: `M${from} ${y}C${from} ${control},${to} ${control},${to} ${y}`, kind: "partner" })
-        knots.push({ x: (from + to) / 2, y: y - lift, ended })
+        if (link) knots.push({ x: (from + to) / 2, y: y - lift, ended })
       }
     }
     const childWidth =
