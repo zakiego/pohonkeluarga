@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  comparePartialDates,
   formatPartialDate,
   isPartialDate,
   joinPartialDate,
@@ -64,5 +65,20 @@ describe("joining day, month and year fields", () => {
     expect(partialDateProblem("0000")).toBe("dateYear")
     expect(partialDateProblem("1950--17")).toBe("dateMonth")
     expect(partialDateProblem("2023-02-30")).toBe("dateDay")
+  })
+})
+
+describe("comparePartialDates", () => {
+  it("compares as far as both dates go", () => {
+    expect(comparePartialDates("1950", "1951")).toBeLessThan(0)
+    expect(comparePartialDates("1950-06", "1950-02")).toBeGreaterThan(0)
+    expect(comparePartialDates("1950-06-02", "1950-06-01")).toBeGreaterThan(0)
+    expect(comparePartialDates("1950", "1950")).toBe(0)
+  })
+
+  it("can't tell when one date says more than the other", () => {
+    expect(comparePartialDates("1950", "1950-06")).toBeNull()
+    expect(comparePartialDates("1950-06", "1950-06-01")).toBeNull()
+    expect(comparePartialDates(null, "1950")).toBeNull()
   })
 })

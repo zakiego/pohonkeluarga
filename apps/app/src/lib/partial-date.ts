@@ -55,6 +55,21 @@ export function yearsBetween(from: string | null | undefined, to: string | null 
   return years >= 0 ? years : null
 }
 
+// Which of two partial dates comes first, compared only as far as both are
+// known: negative when a is earlier, positive when later, 0 when they're the
+// same at the same precision. null when either is missing, or when they agree
+// as far as one goes but the other says more ("1950" and "1950-06").
+export function comparePartialDates(a: string | null | undefined, b: string | null | undefined): number | null {
+  const da = parsePartialDate(a)
+  const db = parsePartialDate(b)
+  if (!da || !db) return null
+  if (da.year !== db.year) return da.year - db.year
+  if (da.month === undefined || db.month === undefined) return da.month === db.month ? 0 : null
+  if (da.month !== db.month) return da.month - db.month
+  if (da.day === undefined || db.day === undefined) return da.day === db.day ? 0 : null
+  return da.day - db.day
+}
+
 export function todayPartial(now = new Date()): string {
   return now.toISOString().slice(0, 10)
 }

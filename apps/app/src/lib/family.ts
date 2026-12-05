@@ -1,5 +1,6 @@
 // Graph helpers over one tree's people and links. Pure, so the server and
 // the tree view use the same rules.
+import { comparePartialDates } from "./partial-date"
 
 export type ParentLink = { id: string; parentId: string; childId: string; kind: string }
 export type Partnership = {
@@ -78,21 +79,55 @@ export function isAncestor(index: FamilyIndex, ancestorId: string, personId: str
   return false
 }
 
-// Why a parent link can't be added, or null when it can.
+// Why a parent link can't be added, or null when it can. `ignoreLinkId` leaves
+// one existing link out, for checking a change to that link's kind.
 export function parentLinkProblem(
   index: FamilyIndex,
   parentId: string,
   childId: string,
   kind: string,
+  ignoreLinkId?: string,
 ): "self" | "exists" | "cycle" | "too_many_parents" | null {
+  const links = (index.parentsOf.get(childId) ?? []).filter((l) => l.id !== ignoreLinkId)
   if (parentId === childId) return "self"
-  if (parentIds(index, childId).includes(parentId)) return "exists"
+  if (links.some((l) => l.parentId === parentId)) return "exists"
   if (isAncestor(index, childId, parentId)) return "cycle"
   // Two biological parents is the most a person has. Adopted and step
   // parents can still be added on top.
-  const biological = (index.parentsOf.get(childId) ?? []).filter((l) => l.kind === "biological")
+  const biological = links.filter((l) => l.kind === "biological")
   if (kind === "biological" && biological.length >= 2) return "too_many_parents"
   return null
+}
+
+// A biological parent is born before their child. Adopted and step parents
+// can be any age, and an unknown or too-vague date never blocks.
+export function birthOrderProblem(parentBirth: string | null, childBirth: string | null): "parent_younger" | null {
+  const order = comparePartialDates(parentBirth, childBirth)
+  return order !== null && order >= 0 ? "parent_younger" : null
+}
+
+// Why two people can't be recorded as partners, or null when they can. A
+// parent, grandparent, child or sibling (sharing a biological parent) is
+// never a spouse. Cousins and in-laws can be, so they pass.
+export function partnerProblem(index: FamilyIndex, a: string, b: string): "self" | "partner_ancestor" | "partner_sibling" | null {
+  if (a === b) return "self"
+  if (isAncestor(index, a, b) || isAncestor(index, b, a)) return "partner_ancestor"
+  const bio = (id: string) => (index.parentsOf.get(id) ?? []).filter((l) => l.kind === "biological").map((l) => l.parentId)
+  const parentsOfB = bio(b)
+  if (bio(a).some((p) => parentsOfB.includes(p))) return "partner_sibling"
+  return null
+}
+
+// A partnership can't end before it starts.
+export function partnershipDateProblem(startDate: string | null, endDate: string | null): "end_before_start" | null {
+  const order = comparePartialDates(endDate, startDate)
+  return order !== null && order < 0 ? "end_before_start" : null
+}
+
+// Nobody dies before they're born.
+export function lifeDateProblem(birthDate: string | null, deathDate: string | null): "death_before_birth" | null {
+  const order = comparePartialDates(deathDate, birthDate)
+  return order !== null && order < 0 ? "death_before_birth" : null
 }
 
 // The pair key a partnership is stored under, so one couple has one row.
