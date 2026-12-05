@@ -1,0 +1,28 @@
+# The build context is the repo root. Only the workspace manifests, the
+# lockfile and apps/ go in; docs, scripts and GitHub files stay out.
+# Patterns are anchored to the root, so nested ones need **/.
+.git
+**/node_modules
+**/.next
+**/out
+**/.output
+**/.nitro
+**/.tanstack
+**/.vite
+**/.source
+**/.build-public
+**/dist
+**/coverage
+**/*.log
+**/.env
+**/.env.*
+**/data
+**/*.db
+**/*.db-*
+.DS_Store
+docs
+scripts
+.github
+.agents
+.claude
+**/*.test.ts
