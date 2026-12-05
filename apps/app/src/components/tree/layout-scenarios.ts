@@ -199,3 +199,52 @@ export const scenarios: Scenario[] = [
   },
 ]
 
+// One made-up family with every hard case at once, for the dev data toggle
+// (`?data=blended`): four wives, a stepchild brought into a marriage, two
+// remarriages, a cousin marriage, a grandchild adopted by her grandparents,
+// a niece adopted by her aunt, parents who never married, and a widow who
+// married again.
+export const blendedFamily = raw(
+  {
+    people: [
+      ["ahmad", "male", "1920"], ["siti", "female", "1924"], ["aminah", "female", "1928"], ["halimah", "female", "1930"],
+      ["rudi", "male", "1945"], ["rina", "female", "1947"], ["dewi", "female", "1950"], ["hasan", "male", "1949"], ["nur", "female", "1955"],
+      ["yusuf", "male", "1948"], ["udin", "male", "1958"],
+      ["lina", "female"], ["sari", "female"], ["ilham", "male"], ["joko", "male"], ["agus", "male"], ["wati", "female"], ["nurh", "male"],
+      ["fajar", "male", "1968"], ["putri", "female", "1971"], ["bayu", "male", "1980"], ["dina", "female", "1975"],
+      ["rizky", "male", "1970"], ["salsa", "female", "1973"], ["raka", "male", "1985"],
+      ["nisa", "female", "1972"], ["dimas", "male", "1976"], ["gilang", "male", "1979"],
+      ["nurk1", "female", "1978"], ["nurk2", "male", "1983"], ["alif", "male", "1995"], ["zahra", "female", "1998"],
+    ],
+    marriages: [
+      ["ahmad", "siti"], ["ahmad", "aminah", "divorced"], ["ahmad", "halimah"],
+      ["rudi", "lina", "divorced"], ["rudi", "sari"], ["rina", "ilham", "widowed"], ["rina", "joko"], ["dewi", "agus"],
+      ["nur", "nurh", "widowed"], ["fajar", "nisa"],
+    ],
+    kids: [
+      [["ahmad", "siti"], ["rudi", "rina", "dewi"]],
+      [["ahmad", "aminah"], ["hasan"]],
+      [["ahmad", "halimah"], ["nur"]],
+      [["halimah"], ["yusuf"]],
+      [["ahmad"], ["udin"], "adopted"],
+      [["rudi", "lina"], ["fajar", "putri"]],
+      [["rudi", "sari"], ["bayu"]],
+      [["sari"], ["dina"]],
+      [["rina", "ilham"], ["rizky", "salsa"]],
+      [["rina", "joko"], ["raka"]],
+      [["dewi", "agus"], ["nisa", "dimas"]],
+      [["hasan", "wati"], ["gilang"]],
+      [["nur", "nurh"], ["nurk1", "nurk2"]],
+      [["fajar", "nisa"], ["alif", "zahra"]],
+      [["ahmad", "siti"], ["salsa"], "adopted"],
+      [["dewi", "agus"], ["putri"], "adopted"],
+    ],
+  },
+  {
+    ahmad: "Kai Ahmad", siti: "Nini Siti", aminah: "Nini Aminah", halimah: "Nini Halimah",
+    rudi: "Abah Rudi", rina: "Mama Rina", dewi: "Acil Dewi", hasan: "Om Hasan", nur: "Acil Nur", yusuf: "Paman Yusuf", udin: "Udin",
+    lina: "Mama Lina", sari: "Mama Sari", ilham: "Abah Ilham", joko: "Om Joko", agus: "Om Agus", wati: "Mbak Wati", nurh: "Om Rahmat",
+    fajar: "Fajar", putri: "Putri", bayu: "Bayu", dina: "Dina", rizky: "Rizky", salsa: "Salsa", raka: "Raka",
+    nisa: "Nisa", dimas: "Dimas", gilang: "Gilang", nurk1: "Laila", nurk2: "Hadi", alif: "Alif", zahra: "Zahra",
+  },
+)

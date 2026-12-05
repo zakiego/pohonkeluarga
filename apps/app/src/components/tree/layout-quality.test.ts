@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { bothSides, branchesAround } from "@/lib/branches"
+import { buildFamily } from "./family"
 import { checkLayout } from "./layout-check"
 import { layoutBothSides, layoutTree } from "./layout"
-import { scenarios } from "./layout-scenarios"
+import { blendedFamily, scenarios } from "./layout-scenarios"
 
 type Layout = ReturnType<typeof layoutTree>
 
@@ -62,4 +63,10 @@ describe("layout on hard family shapes", () => {
     expect(fromKnot.length).toBeGreaterThan(0)
   })
 
+  it("keeps the blended dev family readable", () => {
+    const family = buildFamily(blendedFamily.people, blendedFamily.links, blendedFamily.partnerships)
+    const layout = layoutTree(family, "ahmad", { focusId: "ahmad" })
+    expect(layout.placed).toHaveLength(family.people.length)
+    expectReadable(family, layout)
+  })
 })

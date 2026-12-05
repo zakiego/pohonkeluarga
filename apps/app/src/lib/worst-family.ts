@@ -1,4 +1,5 @@
 import type { ParentLink, Partnership } from "./family"
+import { blendedFamily } from "@/components/tree/layout-scenarios"
 import { demoLinks, demoPartnerships, demoPeople } from "./demo-family"
 import type { PersonView } from "./person"
 import type { DevDataMode } from "@/components/dev-data-toggle"
@@ -218,6 +219,8 @@ export function fixtureTree(mode: DevDataMode): {
       return { treeName: "Keluarga Besar Rahman", people: demoPeople, links: demoLinks, partnerships: demoPartnerships }
     case "worst":
       return { treeName: worstTreeName, people: worstPeople, links: worstLinks, partnerships: worstPartnerships }
+    case "blended":
+      return { treeName: "Keluarga Besar Kai Ahmad", ...blendedFamily }
     case "empty":
       return { treeName: "Keluarga Baru", people: [], links: [], partnerships: [] }
     case "one":
@@ -233,5 +236,6 @@ export function fixtureTrees(mode: DevDataMode) {
   if (mode === "huge")
     return Array.from({ length: 1000 }, (_, i) => ({ ...worstTrees[i % worstTrees.length]!, id: `wt-h${i}` }))
   if (mode === "demo") return [{ id: "demo", name: "Keluarga Besar Rahman", people: demoPeople.length, role: "owner" as const }]
+  if (mode === "blended") return [{ id: "blended", name: "Keluarga Besar Kai Ahmad", people: blendedFamily.people.length, role: "owner" as const }]
   return worstTrees
 }
