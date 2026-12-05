@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { PlusIcon, UsersIcon } from "lucide-react"
+import { FormSheet } from "@/components/form-sheet"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { toast } from "@/components/ui/toast"
 import { buildFamily } from "@/components/tree/family"
@@ -140,30 +140,29 @@ function TreePage() {
         }}
       />
 
-      <Dialog open={creating || Boolean(editing)} onOpenChange={(open) => !open && (setCreating(false), setEditing(null))}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editing ? t("person.editTitle") : family.people.length ? t("person.add") : t("person.addFirst")}</DialogTitle>
-          </DialogHeader>
-          <PersonForm
-            key={editing?.id ?? "new"}
-            initial={editing ?? undefined}
-            submitLabel={t("common.save")}
-            onSubmit={async (values) => {
-              if (editing) {
-                const ok = await run(() => updatePerson({ data: { treeId, personId: editing.id, person: toFields(values) } }), t("person.saved"))
-                if (ok.ok) setEditing(null)
-              } else {
-                const created = await run(() => createPerson({ data: { treeId, person: toFields(values) } }))
-                if (created.ok) {
-                  setCreating(false)
-                  setSelected(created.value.id)
-                }
+      <FormSheet
+        open={creating || Boolean(editing)}
+        onOpenChange={(open) => !open && (setCreating(false), setEditing(null))}
+        title={editing ? t("person.editTitle") : family.people.length ? t("person.add") : t("person.addFirst")}
+      >
+        <PersonForm
+          key={editing?.id ?? "new"}
+          initial={editing ?? undefined}
+          submitLabel={t("common.save")}
+          onSubmit={async (values) => {
+            if (editing) {
+              const ok = await run(() => updatePerson({ data: { treeId, personId: editing.id, person: toFields(values) } }), t("person.saved"))
+              if (ok.ok) setEditing(null)
+            } else {
+              const created = await run(() => createPerson({ data: { treeId, person: toFields(values) } }))
+              if (created.ok) {
+                setCreating(false)
+                setSelected(created.value.id)
               }
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+            }
+          }}
+        />
+      </FormSheet>
 
       <RelativeDialog
         family={family}

@@ -8,8 +8,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useT } from "@/i18n/context"
 import { NicknameInput } from "./nickname-input"
-import { isPartialDate } from "@/lib/partial-date"
+import { isPartialDate, partialDateProblem } from "@/lib/partial-date"
 import type { PersonView } from "@/lib/person"
+import { PartialDateInput } from "./partial-date-input"
 
 export type PersonFormValues = Omit<PersonView, "id" | "photoKey">
 
@@ -38,10 +39,12 @@ export function PersonForm({
   const [values, setValues] = useState<PersonFormValues>({ ...empty, ...initial })
   const [pending, setPending] = useState(false)
   const set = <K extends keyof PersonFormValues>(key: K, value: PersonFormValues[K]) => setValues((v) => ({ ...v, [key]: value }))
-  const text = (key: "birthDate" | "birthPlace" | "deathDate" | "deathPlace" | "notes") => ({
+  const text = (key: "birthPlace" | "deathPlace" | "notes") => ({
     value: values[key] ?? "",
     onChange: (e: { target: { value: string } }) => set(key, e.target.value || null),
   })
+  // Names and places: capitalized words, no autocorrect.
+  const words = { autoCapitalize: "words", autoCorrect: "off", spellCheck: false } as const
   // Date errors wait until the field is left or the form is sent, so typing
   // "1" doesn't announce an error before "1950" is finished.
   const [touched, setTouched] = useState({ birth: false, death: false })
@@ -52,11 +55,17 @@ export function PersonForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex min-h-0 flex-1 flex-col"
       onSubmit={async (event) => {
         event.preventDefault()
         setTouched({ birth: true, death: true })
-        if (!values.name.trim() || badBirth || badDeath) return
+        // Save is pinned below a scrolling body, so take the user to the
+        // date that's wrong instead of failing out of sight.
+        if (badBirth || badDeath) {
+          document.getElementById(badBirth ? "person-birth" : "person-death")?.focus()
+          return
+        }
+        if (!values.name.trim()) return
         setPending(true)
         try {
           await onSubmit({ ...values, name: values.name.trim() })
@@ -65,81 +74,101 @@ export function PersonForm({
         }
       }}
     >
-      <FieldGroup className="gap-4">
-        <Field>
-          <FieldLabel htmlFor="person-name">{t("person.name")}</FieldLabel>
-          <Input id="person-name" value={values.name} onChange={(e) => set("name", e.target.value)} maxLength={120} required autoFocus />
-        </Field>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-5 md:px-5">
+        <FieldGroup className="gap-5">
           <Field>
-            <FieldLabel htmlFor="person-nickname">{t("person.nicknames")}</FieldLabel>
-            <NicknameInput id="person-nickname" value={values.nicknames} onChange={(next) => set("nicknames", next)} />
-            <FieldDescription>{t("person.nicknameHint")}</FieldDescription>
-          </Field>
-          <FieldSet>
-            <FieldLegend variant="label">{t("person.gender")}</FieldLegend>
-            <ToggleGroup
-              variant="outline"
-              aria-label={t("person.gender")}
-              value={[values.gender]}
-              onValueChange={(next: string[]) => set("gender", (next[0] as PersonFormValues["gender"]) ?? "unknown")}
-            >
-              <ToggleGroupItem value="female">{t("person.female")}</ToggleGroupItem>
-              <ToggleGroupItem value="male">{t("person.male")}</ToggleGroupItem>
-            </ToggleGroup>
-          </FieldSet>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field data-invalid={showBirth || undefined}>
-            <FieldLabel htmlFor="person-birth">{t("person.birthDate")}</FieldLabel>
+            <FieldLabel htmlFor="person-name">{t("person.name")}</FieldLabel>
             <Input
-              id="person-birth"
-              inputMode="numeric"
-              placeholder="1950-08-17"
-              aria-invalid={showBirth || undefined}
-              onBlur={() => setTouched((v) => ({ ...v, birth: true }))}
-              {...text("birthDate")}
+              id="person-name"
+              value={values.name}
+              onChange={(e) => set("name", e.target.value)}
+              maxLength={120}
+              required
+              autoComplete="off"
+              {...words}
             />
-            {showBirth ? <FieldError>{t("errors.invalid_date")}</FieldError> : <FieldDescription>{t("person.dateHint")}</FieldDescription>}
           </Field>
-          <Field>
-            <FieldLabel htmlFor="person-birthplace">{t("person.birthPlace")}</FieldLabel>
-            <Input id="person-birthplace" maxLength={120} {...text("birthPlace")} />
-          </Field>
-        </div>
-        <Field orientation="horizontal">
-          <Switch id="person-deceased" checked={values.deceased} onCheckedChange={(checked: boolean) => set("deceased", checked)} />
-          <FieldLabel htmlFor="person-deceased">{t("person.deceased")}</FieldLabel>
-        </Field>
-        {values.deceased && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field data-invalid={showDeath || undefined}>
-              <FieldLabel htmlFor="person-death">{t("person.deathDate")}</FieldLabel>
-              <Input
-                id="person-death"
-                inputMode="numeric"
-                placeholder="2010"
-                aria-invalid={showDeath || undefined}
-                onBlur={() => setTouched((v) => ({ ...v, death: true }))}
-                {...text("deathDate")}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[3fr_2fr]">
+            <Field>
+              <FieldLabel htmlFor="person-nickname">{t("person.nicknames")}</FieldLabel>
+              <NicknameInput id="person-nickname" value={values.nicknames} onChange={(next) => set("nicknames", next)} />
+              <FieldDescription>{t("person.nicknameHint")}</FieldDescription>
+            </Field>
+            <FieldSet>
+              <FieldLegend variant="label">{t("person.gender")}</FieldLegend>
+              <ToggleGroup
+                variant="outline"
+                aria-label={t("person.gender")}
+                value={[values.gender]}
+                onValueChange={(next: string[]) => set("gender", (next[0] as PersonFormValues["gender"]) ?? "unknown")}
+              >
+                <ToggleGroupItem value="female">{t("person.female")}</ToggleGroupItem>
+                <ToggleGroupItem value="male">{t("person.male")}</ToggleGroupItem>
+              </ToggleGroup>
+            </FieldSet>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[3fr_2fr]">
+            <Field data-invalid={showBirth || undefined} aria-labelledby="person-birth-label">
+              <FieldLabel id="person-birth-label" htmlFor="person-birth">
+                {t("person.birthDate")}
+              </FieldLabel>
+              <PartialDateInput
+                id="person-birth"
+                value={values.birthDate}
+                onChange={(next) => set("birthDate", next)}
+                onBlur={() => setTouched((v) => ({ ...v, birth: true }))}
+                invalid={showBirth}
+              describedBy="person-birth-message"
               />
-              {showDeath && <FieldError>{t("errors.invalid_date")}</FieldError>}
+              {showBirth ? (
+                <FieldError id="person-birth-message">{t(`person.${partialDateProblem(values.birthDate) ?? "dateDay"}`)}</FieldError>
+              ) : (
+                <FieldDescription id="person-birth-message">{t("person.dateHint")}</FieldDescription>
+              )}
             </Field>
             <Field>
-              <FieldLabel htmlFor="person-deathplace">{t("person.deathPlace")}</FieldLabel>
-              <Input id="person-deathplace" maxLength={120} {...text("deathPlace")} />
+              <FieldLabel htmlFor="person-birthplace">{t("person.birthPlace")}</FieldLabel>
+              <Input id="person-birthplace" maxLength={120} autoComplete="off" {...words} {...text("birthPlace")} />
             </Field>
           </div>
-        )}
-        <Field>
-          <FieldLabel htmlFor="person-notes">{t("person.notes")}</FieldLabel>
-          <Textarea id="person-notes" rows={3} maxLength={4000} {...text("notes")} />
-        </Field>
-      </FieldGroup>
-      <Button type="submit" disabled={pending || !values.name.trim()} className="self-end">
-        {pending && <Spinner data-icon="inline-start" />}
-        {submitLabel}
-      </Button>
+          <Field orientation="horizontal">
+            <Switch id="person-deceased" checked={values.deceased} onCheckedChange={(checked: boolean) => set("deceased", checked)} />
+            <FieldLabel htmlFor="person-deceased">{t("person.deceased")}</FieldLabel>
+          </Field>
+          {values.deceased && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[3fr_2fr]">
+              <Field data-invalid={showDeath || undefined} aria-labelledby="person-death-label">
+                <FieldLabel id="person-death-label" htmlFor="person-death">
+                  {t("person.deathDate")}
+                </FieldLabel>
+                <PartialDateInput
+                  id="person-death"
+                  value={values.deathDate}
+                  onChange={(next) => set("deathDate", next)}
+                  onBlur={() => setTouched((v) => ({ ...v, death: true }))}
+                  invalid={showDeath}
+                describedBy={showDeath ? "person-death-message" : undefined}
+                />
+                {showDeath && <FieldError id="person-death-message">{t(`person.${partialDateProblem(values.deathDate) ?? "dateDay"}`)}</FieldError>}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="person-deathplace">{t("person.deathPlace")}</FieldLabel>
+                <Input id="person-deathplace" maxLength={120} autoComplete="off" {...words} {...text("deathPlace")} />
+              </Field>
+            </div>
+          )}
+          <Field>
+            <FieldLabel htmlFor="person-notes">{t("person.notes")}</FieldLabel>
+            <Textarea id="person-notes" rows={3} maxLength={4000} {...text("notes")} />
+          </Field>
+        </FieldGroup>
+      </div>
+      <div className="flex shrink-0 justify-end border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] in-data-keyboard:pb-3 md:px-5">
+        <Button type="submit" disabled={pending || !values.name.trim()} className="w-full md:w-auto">
+          {pending && <Spinner data-icon="inline-start" />}
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   )
 }

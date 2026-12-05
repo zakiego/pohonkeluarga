@@ -73,7 +73,7 @@ function CommandInput({
         <CommandPrimitive.CommandInput
           aria-label={props.placeholder || "Search"}
           className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full text-base outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
             className
           )}
           {...props}
