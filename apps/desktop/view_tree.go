@@ -287,10 +287,13 @@ func (a *app) emptyTree(c *ui.Context) {
 	})
 }
 
-// strokeOf is the web canvas's stroke for a line kind.
-func strokeOf(k tokens, kind string) (ui.Color, float32, bool) {
+// strokeOf is the web canvas's stroke for a line: lighter for a far line.
+func strokeOf(k tokens, kind string, far bool) (ui.Color, float32, bool) {
 	if kind == "partner" {
 		return k.foreground.Alpha(0.45), 1.5, false
+	}
+	if far {
+		return k.primary.Alpha(0.4), 1.5, kind != "biological"
 	}
 	return k.primary.Alpha(0.75), 2, kind != "biological"
 }
@@ -313,7 +316,7 @@ func (a *app) treeLayer(c *ui.Context, v *treeView) {
 			if path == nil {
 				continue
 			}
-			color, width, dashed := strokeOf(k, v.Lines[i].Kind)
+			color, width, dashed := strokeOf(k, v.Lines[i].Kind, v.Lines[i].Far)
 			p.Transform(ui.Translation(r.X, r.Y), 0, 0, func() {
 				if dashed {
 					p.StrokePath(path.Dash(0, 5, 5), width, color)
@@ -407,7 +410,7 @@ func (a *app) canvasControls(c *ui.Context, size ui.Rect) {
 			Border(1, k.foreground.Alpha(0.1)).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).Children(func() {
 			legend := func(kind, label string) {
 				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-					color, width, dashed := strokeOf(k, kind)
+					color, width, dashed := strokeOf(k, kind, false)
 					ui.Box(c).Size(20, 4).Draw(func(p *ui.Painter, r ui.Rect) {
 						path := (&ui.Path{}).MoveTo(r.X+1, r.Y+2).LineTo(r.X+19, r.Y+2)
 						if dashed {

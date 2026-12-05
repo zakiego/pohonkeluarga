@@ -168,6 +168,8 @@ func localized(m map[string]string) string {
 type line struct {
 	D    string `json:"d"`
 	Kind string `json:"kind"`
+	// A link to someone drawn elsewhere, drawn lighter.
+	Far bool `json:"far"`
 }
 
 type knot struct {
