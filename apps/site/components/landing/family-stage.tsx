@@ -196,6 +196,8 @@ export function FamilyStage() {
   const root = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState(0)
   const [running, setRunning] = useState(false)
+  // The reader can stop the loop (WCAG 2.2.2); it then holds on the current view.
+  const [paused, setPaused] = useState(false)
 
   // Runs only while the stage is on screen, the tab is visible and the reader
   // allows motion. Otherwise it holds on the first view.
@@ -217,23 +219,27 @@ export function FamilyStage() {
     }
   }, [])
 
+  const playing = running && !paused
   useEffect(() => {
-    if (!running) return
+    if (!playing) return
     const timer = window.setInterval(() => setStep((s) => s + 1), 3200)
     return () => window.clearInterval(timer)
-  }, [running])
+  }, [playing])
 
   const wideFocus = WIDE.sequence[step % WIDE.sequence.length]!
   const narrowFocus = NARROW.sequence[step % NARROW.sequence.length]!
 
   return (
-    <div ref={root} className="fs-root" data-running={running}>
+    <div ref={root} className="fs-root" data-running={playing}>
       <Canvas layout={WIDE} focus={wideFocus} className="fs-wide" />
       <Canvas layout={NARROW} focus={narrowFocus} className="fs-narrow" />
-      <p className="fs-caption" aria-live="polite">
+      <div className="fs-caption">
         <span className="fs-wide-inline">Seen from {NAMES[wideFocus]}</span>
         <span className="fs-narrow-inline">Seen from {NAMES[narrowFocus]}</span>
-      </p>
+        <button type="button" className="fs-toggle" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+          {paused ? "Play" : "Pause"}
+        </button>
+      </div>
     </div>
   )
 }

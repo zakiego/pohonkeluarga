@@ -6,9 +6,8 @@ export const dynamic = "force-static"
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    { url: siteUrl },
-    ...source.getPages().map((page) => ({ url: `${siteUrl}${page.url}` })),
-    { url: `${siteUrl}/privacy` },
-    { url: `${siteUrl}/terms` },
+    { url: `${siteUrl}/` },
+    // Pages are folders (trailingSlash), so the canonical URL ends with a slash.
+    ...source.getPages().map((page) => ({ url: `${siteUrl}${page.url}/` })),
   ]
 }

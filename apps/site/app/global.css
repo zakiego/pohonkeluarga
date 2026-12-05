@@ -284,6 +284,10 @@
   * {
     @apply border-border;
   }
+  /* No double-tap zoom on links and buttons; pinch zoom still works. */
+  html {
+    touch-action: manipulation;
+  }
   body {
     @apply bg-background text-foreground;
   }

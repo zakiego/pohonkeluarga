@@ -201,7 +201,7 @@ html:has(.lp-root) {
   /* The hero's 28px gap would push the headline too far, so pull it to 20px. */
   margin: 0 0 -8px;
   padding: 0 11px 0 9px;
-  border-radius: 999px;
+  border-radius: 9999px;
   color: var(--lp-soft, #d0d6e0);
   background: rgb(255 255 255 / 0.04);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
@@ -612,7 +612,7 @@ html:has(.lp-root) {
    stage then starts its own loop. Reduced motion gets the final state. */
 @media (prefers-reduced-motion: no-preference) {
   .lp-word {
-    animation: lp-word 1000ms cubic-bezier(0.25, 0.1, 0.25, 1) backwards;
+    animation: lp-word 500ms var(--lp-ease) backwards;
   }
   .lp-intro-side {
     animation: lp-fade 600ms cubic-bezier(0.215, 0.61, 0.355, 1) 200ms backwards;
@@ -642,8 +642,8 @@ html:has(.lp-root) {
 @keyframes lp-word {
   from {
     opacity: 0;
-    transform: translateY(20%);
-    filter: blur(10px);
+    transform: translateY(8px);
+    filter: blur(4px);
   }
 }
 @keyframes lp-fade {
@@ -785,10 +785,28 @@ html:has(.lp-root) {
   transition: stroke 200ms var(--lp-ease);
 }
 .fs-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   margin: 12px 0 0;
-  text-align: center;
   font-size: 13px;
   color: var(--lp-dim);
+}
+.fs-toggle {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1px var(--lp-hairline-strong, rgb(255 255 255 / 0.14));
+  color: var(--lp-text, #f7f8f8);
+  font: inherit;
+  transition: background-color 120ms ease-out, transform 160ms var(--lp-ease);
+}
+.fs-toggle:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+.fs-toggle:active {
+  transform: scale(0.97);
 }
 @media (prefers-reduced-motion: no-preference) {
   .fs-curve {
