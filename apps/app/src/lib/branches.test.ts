@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { branchMembers, branchesAround } from "./branches"
+import { bothSides, branchMembers, branchesAround, pathDown } from "./branches"
 import { demoLinks, demoPartnerships } from "./demo-family"
 import { indexFamily, type ParentLink, type Partnership } from "./family"
 
@@ -152,5 +152,94 @@ describe("branches with a cap on generations above", () => {
 
   it("lets a partner's side go up as far as the focus's own", () => {
     expect(summary(index, "budi", 1)).toEqual(["hasan>hasan", "sari>wahyu"])
+  })
+})
+
+describe("both sides", () => {
+  // Both parents have parents, and the mother is linked first.
+  const index = family(
+    [
+      ["grandpa-m", "mom"],
+      ["grandma-m", "mom"],
+      ["grandpa-f", "dad"],
+      ["grandma-f", "dad"],
+      ["grandpa-f", "aunt"],
+      ["grandpa-m", "uncle"],
+      ["mom", "me"],
+      ["dad", "me"],
+    ],
+    [
+      ["grandpa-f", "grandma-f"],
+      ["grandpa-m", "grandma-m"],
+      ["dad", "mom"],
+    ],
+  )
+  const genders: Record<string, string> = { dad: "male", mom: "female" }
+  const sides = (idx: ReturnType<typeof family>, focusId: string, above: number | null = null) => {
+    const pair = bothSides(idx, focusId, branchesAround(idx, focusId, above), (id) => genders[id])
+    return pair && `${pair.left.viaId}>${pair.left.rootId} | ${pair.right.viaId}>${pair.right.rootId}`
+  }
+
+  it("pairs the father's branch on the left with the mother's on the right", () => {
+    expect(sides(index, "me")).toBe("dad>grandpa-f | mom>grandpa-m")
+  })
+
+  it("keeps the link order when the genders aren't known", () => {
+    const pair = bothSides(index, "me", branchesAround(index, "me"))
+    expect(pair?.left.viaId).toBe("mom")
+  })
+
+  it("falls back to one branch when a parent has no parents of their own", () => {
+    expect(sides(mothersSide, "me")).toBeNull()
+  })
+
+  it("falls back to one branch with only one parent recorded", () => {
+    const single = family([["grandpa", "dad"], ["dad", "me"]], [])
+    expect(sides(single, "me")).toBeNull()
+  })
+
+  it("falls back to one branch when the cap stops at the parents", () => {
+    expect(sides(index, "me", 1)).toBeNull()
+    expect(sides(index, "me", 2)).toBe("dad>grandpa-f | mom>grandpa-m")
+  })
+
+  it("doesn't count a step parent as a side", () => {
+    const step = family(
+      [
+        ["grandpa-f", "dad"],
+        ["grandpa-s", "stepmom"],
+        ["dad", "me"],
+        ["stepmom", "me", "step"],
+      ],
+      [["dad", "stepmom"]],
+    )
+    expect(sides(step, "me")).toBeNull()
+  })
+
+  it("falls back when the mother's line runs through the father's branch", () => {
+    // The parents are cousins: the mother's father is the father's uncle.
+    const cousins = family(
+      [
+        ["great-grandpa", "grandpa-f"],
+        ["great-grandpa", "grandpa-m"],
+        ["great-grandma-m", "grandma-m"],
+        ["grandpa-f", "dad"],
+        ["grandpa-m", "mom"],
+        ["grandma-m", "mom"],
+        ["dad", "me"],
+        ["mom", "me"],
+      ],
+      [
+        ["grandpa-m", "grandma-m"],
+        ["dad", "mom"],
+      ],
+    )
+    expect(branchesAround(cousins, "me").map((b) => b.rootId)).toEqual(["great-grandpa", "great-grandma-m"])
+    expect(sides(cousins, "me")).toBeNull()
+  })
+
+  it("finds the way down from an ancestor", () => {
+    expect(pathDown(index, "grandpa-f", "me")).toEqual(["grandpa-f", "dad", "me"])
+    expect(pathDown(index, "grandpa-f", "uncle")).toEqual([])
   })
 })
