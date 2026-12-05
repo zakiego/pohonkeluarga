@@ -7,7 +7,7 @@ export const CARD_W = 184
 export const CARD_H = 60
 export const PARTNER_GAP = 40
 export const SIBLING_GAP = 24
-export const ROW_GAP = 88
+export const ROW_GAP = 128
 export const LABEL_GUTTER = 120
 
 type Placed = { id: string; x: number; y: number; depth: number }
@@ -24,10 +24,11 @@ const newSink = (): Sink => ({ placed: [], lines: [], knots: [], drawn: new Set(
 // below the cards, so a wide fan never cuts across the parents' cards. A
 // `stub` ends it with a straight drop, for a child whose partner arcs rise
 // above their row, so the line comes down past the arcs, not across them.
-function curve(x1: number, y1: number, x2: number, y2: number, dropTo = y1, stub = 0): string {
+// `bendAt` places the bend: 0.5 is halfway down the gap.
+function curve(x1: number, y1: number, x2: number, y2: number, dropTo = y1, stub = 0, bendAt = 0.5): string {
   const top = Math.max(y1, dropTo)
   const end = y2 - stub
-  const mid = (top + end) / 2
+  const mid = top + (end - top) * bendAt
   const drop = top > y1 ? `V${top}` : ""
   return `M${x1} ${y1}${drop}C${x1} ${mid},${x2} ${mid},${x2} ${end}${stub ? `V${y2}` : ""}`
 }
@@ -214,6 +215,16 @@ function landing(unit: Unit, left: number): number {
 // hidden.
 function farLinks(family: Family, sink: Sink) {
   const at = new Map(sink.placed.map((p) => [p.id, p]))
+  // Far lines bend lower in the gap than a family's own lines, which bend
+  // halfway, so the two don't run on top of each other. Each further far
+  // line from the same origin bends a little lower again.
+  const fromOrigin = new Map<string, number>()
+  const lane = (o: { x: number; y: number }) => {
+    const key = `${o.x},${o.y}`
+    const k = fromOrigin.get(key) ?? 0
+    fromOrigin.set(key, k + 1)
+    return Math.min(0.72 + 0.08 * k, 0.92)
+  }
   for (const child of sink.placed) {
     const missing = (family.index.parentsOf.get(child.id) ?? []).filter(
       (l) => at.has(l.parentId) && !sink.drawn.has(`${l.parentId}>${child.id}`),
@@ -236,15 +247,16 @@ function farLinks(family: Family, sink: Sink) {
       const x = child.x + CARD_W / 2
       const rowBottom = parent.y + CARD_H + 6
       const rows = Math.round((child.y - parent.y) / (CARD_H + ROW_GAP))
+      const f = lane(origin)
       let d: string
-      if (rows === 1) d = curve(origin.x, origin.y, x, child.y, rowBottom)
+      if (rows === 1) d = curve(origin.x, origin.y, x, child.y, rowBottom, 0, f)
       else if (rows > 1) {
         // Rows in between: drop through a gap between their cards, the one
         // nearest the child, instead of through someone's card.
         const between = sink.placed.filter((p) => p.y > parent.y && p.y < child.y)
         const k = corridor(between, x)
-        const top = parent.y + CARD_H + ROW_GAP / 2
-        const bottom = child.y - ROW_GAP / 2
+        const top = parent.y + CARD_H + ROW_GAP * f
+        const bottom = child.y - ROW_GAP * (1 - f)
         const s1 = (rowBottom + top) / 2
         const s2 = (bottom + child.y) / 2
         d = `M${origin.x} ${origin.y}V${rowBottom}C${origin.x} ${s1},${k} ${s1},${k} ${top}V${bottom}C${k} ${s2},${x} ${s2},${x} ${child.y}`
