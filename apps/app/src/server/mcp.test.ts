@@ -1,0 +1,116 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createClient } from "@libsql/client"
+import { drizzle } from "drizzle-orm/libsql"
+import { migrate } from "drizzle-orm/libsql/migrator"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { SessionUser } from "./auth"
+import type { Db } from "./db/client"
+import * as schema from "./db/schema"
+
+const state = vi.hoisted(() => ({ db: undefined as unknown }))
+
+vi.mock("./auth", () => ({ requireUser: vi.fn() }))
+vi.mock("./db/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./db/client")>()),
+  getDb: async () => state.db,
+}))
+
+const { handleMcpMessage, toolNames } = await import("./mcp")
+
+const migrationsDir = join(import.meta.dirname, "../../drizzle")
+const editor = { id: "u1" } as SessionUser
+const viewer = { id: "u2" } as SessionUser
+let dir: string
+let client: ReturnType<typeof createClient>
+
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), "pk-mcp-"))
+  client = createClient({ url: `file:${join(dir, "test.db")}` })
+  const db = drizzle(client, { schema }) as Db
+  await migrate(db, { migrationsFolder: migrationsDir })
+  state.db = db
+  await client.batch([
+    "insert into user (id, name, email, email_verified) values ('u1', 'Editor', 'e@example.com', 0)",
+    "insert into user (id, name, email, email_verified) values ('u2', 'Viewer', 'v@example.com', 0)",
+    "insert into tree (id, name, created_by) values ('t1', 'Tree', 'u1')",
+    "insert into tree_member (tree_id, user_id, role) values ('t1', 'u1', 'editor')",
+    "insert into tree_member (tree_id, user_id, role) values ('t1', 'u2', 'viewer')",
+    "insert into person (id, tree_id, name) values ('a', 't1', 'Hasan')",
+    "insert into person (id, tree_id, name) values ('b', 't1', 'Fatimah')",
+    "insert into person (id, tree_id, name) values ('c', 't1', 'Rukayah')",
+    "insert into partnership (id, tree_id, person_a_id, person_b_id, start_date) values ('m1', 't1', 'a', 'b', '1970')",
+  ])
+})
+
+afterEach(() => {
+  client.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+type CallResult = { isError?: boolean; structuredContent?: Record<string, unknown>; content: { text: string }[] }
+
+async function call(user: SessionUser, name: string, args: Record<string, unknown>) {
+  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as {
+    result: CallResult
+  }
+  return answer.result
+}
+
+async function marriage() {
+  const row = await client.execute("select start_date, end_date, end_reason from partnership where id = 'm1'")
+  return row.rows[0]
+}
+
+describe("update_partnership", () => {
+  it("is listed", () => {
+    expect(toolNames).toContain("update_partnership")
+  })
+
+  it("changes only the fields passed", async () => {
+    const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: "2001", end_reason: "widowed" })
+    expect(res.isError).toBeUndefined()
+    expect(await marriage()).toMatchObject({ start_date: "1970", end_date: "2001", end_reason: "widowed" })
+  })
+
+  it("finds the pair in either order", async () => {
+    const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "b", partner_id: "a", end_reason: "divorced" })
+    expect(res.isError).toBeUndefined()
+    expect(await marriage()).toMatchObject({ start_date: "1970", end_reason: "divorced" })
+  })
+
+  it("clears a field passed as null", async () => {
+    await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: "2001", end_reason: "divorced" })
+    const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: null, end_reason: null })
+    expect(res.isError).toBeUndefined()
+    expect(await marriage()).toMatchObject({ start_date: "1970", end_date: null, end_reason: null })
+  })
+
+  it("answers not_found when the pair isn't linked", async () => {
+    const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "c", end_reason: "divorced" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "not_found" }] })
+  })
+
+  it("rejects a bad date", async () => {
+    const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: "soon" })
+    expect(res.isError).toBe(true)
+    expect(await marriage()).toMatchObject({ end_date: null })
+  })
+
+  it("needs editor access", async () => {
+    const res = await call(viewer, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_reason: "divorced" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "forbidden" }] })
+    expect(await marriage()).toMatchObject({ end_reason: null })
+  })
+})
+
+describe("get_person", () => {
+  it("shows each partner's marriage dates and end reason", async () => {
+    await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: "2001", end_reason: "widowed" })
+    const res = await call(viewer, "get_person", { tree_id: "t1", person_id: "a" })
+    expect(res.structuredContent?.partners).toEqual([
+      expect.objectContaining({ id: "b", start_date: "1970", end_date: "2001", end_reason: "widowed" }),
+    ])
+  })
+})

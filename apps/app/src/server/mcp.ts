@@ -26,6 +26,13 @@ type Tool = {
 
 const id = z.string().min(1)
 const optionalDate = z.string().optional().describe('A partial date: "1950", "1950-08" or "1950-08-17"')
+const nullableDate = z.string().nullable().optional().describe('A partial date: "1950", "1950-08" or "1950-08-17". null clears it')
+
+type PartnershipPatch = {
+  start_date?: string | null
+  end_date?: string | null
+  end_reason?: "divorced" | "widowed" | null
+}
 
 function kinLabels(kind: Parameters<typeof kinshipKey>[0], gender: string) {
   const key = kinshipKey(kind, gender)
@@ -164,10 +171,15 @@ const tools: Tool[] = [
           const k = kin.get(rid)
           return p && k ? [{ id: p.id, name: p.name, relation: kinLabels(k, p.gender) }] : []
         })
+      const marriages = index.partnersOf.get(me.id) ?? []
+      const partners = relatives(partnerIds(index, me.id)).map((p) => {
+        const m = marriages.find((x) => x.personAId === p.id || x.personBId === p.id)
+        return { ...p, start_date: m?.startDate ?? null, end_date: m?.endDate ?? null, end_reason: m?.endReason ?? null }
+      })
       return {
         person: me,
         parents: relatives(parentIds(index, me.id)),
-        partners: relatives(partnerIds(index, me.id)),
+        partners,
         children: relatives(childIds(index, me.id)),
         siblings: relatives(siblingIds(index, me.id)),
       }
@@ -246,6 +258,31 @@ const tools: Tool[] = [
       const fields = people.partnershipFields.parse({ startDate: args.start_date, endDate: args.end_date, endReason: args.end_reason })
       await people.addPartnership(access, args.tree_id, args.person_id, args.partner_id, fields)
       return { ok: true }
+    },
+  },
+  {
+    name: "update_partnership",
+    description:
+      "Change an existing partnership (marriage), e.g. mark it divorced or widowed. Pass the two people in either order. Only the fields you pass change; null clears one. Needs editor access.",
+    input: z.object({
+      tree_id: id,
+      person_id: id,
+      partner_id: id,
+      start_date: nullableDate,
+      end_date: nullableDate,
+      end_reason: z.enum(["divorced", "widowed"]).nullable().optional().describe("null clears it"),
+    }),
+    readOnly: false,
+    run: async (user, args: PartnershipPatch & { tree_id: string; person_id: string; partner_id: string }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const current = await people.findPartnership(access, args.tree_id, args.person_id, args.partner_id)
+      const fields = people.partnershipFields.parse({
+        startDate: args.start_date !== undefined ? args.start_date : current.startDate,
+        endDate: args.end_date !== undefined ? args.end_date : current.endDate,
+        endReason: args.end_reason !== undefined ? args.end_reason : current.endReason,
+      })
+      await people.updatePartnership(access, args.tree_id, current.id, fields)
+      return { ok: true, start_date: fields.startDate, end_date: fields.endDate, end_reason: fields.endReason }
     },
   },
 ]
