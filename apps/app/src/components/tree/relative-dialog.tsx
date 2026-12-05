@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
+import { FormSheet } from "@/components/form-sheet"
 import { PersonAvatar } from "@/components/person-avatar"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
@@ -44,7 +44,7 @@ export function RelativeDialog({
     : ""
 
   return (
-    <Dialog
+    <FormSheet
       open={Boolean(target)}
       onOpenChange={(open) => {
         if (!open) {
@@ -52,43 +52,43 @@ export function RelativeDialog({
           onClose()
         }
       }}
+      title={
+        <>
+          {title}
+          {person && <span className="font-normal text-muted-foreground"> · {person.nickname ?? person.name}</span>}
+        </>
+      }
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {title}
-            {person && <span className="font-normal text-muted-foreground"> · {person.nickname ?? person.name}</span>}
-          </DialogTitle>
-        </DialogHeader>
-        <Tabs value={tab} onValueChange={(value: string | null) => value && setTab(value)}>
-          {candidates.length > 0 && (
+      <Tabs value={tab} onValueChange={(value: string | null) => value && setTab(value)} className="min-h-0 flex-1 gap-0">
+        {candidates.length > 0 && (
+          <div className="px-4 pb-3 md:px-5">
             <TabsList className="w-full">
               <TabsTrigger value="new">{t("person.createNew")}</TabsTrigger>
               <TabsTrigger value="link">{t("person.pickExisting")}</TabsTrigger>
             </TabsList>
-          )}
-          <TabsContent value="new" className="pt-2">
-            {target && <PersonForm key={`${target.type}-${target.personId}`} submitLabel={t("common.save")} onSubmit={onCreate} />}
-          </TabsContent>
-          <TabsContent value="link" className="pt-2">
-            <Command className="rounded-lg ring-1 ring-foreground/10">
-              <CommandInput placeholder={t("person.search")} />
-              <CommandList className="max-h-72">
-                <CommandEmpty>{t("person.noResults")}</CommandEmpty>
-                <CommandGroup>
-                  {candidates.map((p) => (
-                    <CommandItem key={p.id} value={`${p.name} ${p.nickname ?? ""} ${p.id}`} onSelect={() => void onLink(p.id)}>
-                      <PersonAvatar person={p} className="size-6 text-[10px]" />
-                      <span className="truncate">{p.name}</span>
-                      <span className="ml-auto text-xs text-muted-foreground">{lifespan(p)}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </TabsContent>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+          </div>
+        )}
+        <TabsContent value="new" className="flex min-h-0 flex-col">
+          {target && <PersonForm key={`${target.type}-${target.personId}`} submitLabel={t("common.save")} onSubmit={onCreate} />}
+        </TabsContent>
+        <TabsContent value="link" className="min-h-0 overflow-y-auto px-4 pb-4 md:px-5">
+          <Command className="rounded-lg ring-1 ring-foreground/10">
+            <CommandInput placeholder={t("person.search")} />
+            <CommandList className="max-h-72">
+              <CommandEmpty>{t("person.noResults")}</CommandEmpty>
+              <CommandGroup>
+                {candidates.map((p) => (
+                  <CommandItem key={p.id} value={`${p.name} ${p.nickname ?? ""} ${p.id}`} onSelect={() => void onLink(p.id)}>
+                    <PersonAvatar person={p} className="size-6 text-[10px]" />
+                    <span className="truncate">{p.name}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">{lifespan(p)}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </TabsContent>
+      </Tabs>
+    </FormSheet>
   )
 }
