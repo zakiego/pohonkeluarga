@@ -15,7 +15,7 @@ import {
   type ParentLink,
 } from "@/lib/family"
 import { isPartialDate } from "@/lib/partial-date"
-import { maxUnknown } from "@/lib/person"
+import { compareNames, maxUnknown } from "@/lib/person"
 import { AppError, type TreeAccess } from "./access"
 import { type Db, runBatch, type Write } from "./db/client"
 import { genders, parentChild, parentKinds, partnership, partnershipEnds, person, tree } from "./db/schema"
@@ -106,7 +106,7 @@ export async function readTree(access: TreeAccess, treeId: string) {
   const { db } = access
   const [treeRow, people, links, partnerships] = await Promise.all([
     db.query.tree.findFirst({ where: eq(tree.id, treeId) }),
-    db.query.person.findMany({ where: eq(person.treeId, treeId), orderBy: person.name }),
+    db.query.person.findMany({ where: eq(person.treeId, treeId) }),
     db.query.parentChild.findMany({ where: eq(parentChild.treeId, treeId) }),
     db.query.partnership.findMany({ where: eq(partnership.treeId, treeId) }),
   ])
@@ -114,7 +114,7 @@ export async function readTree(access: TreeAccess, treeId: string) {
   return {
     tree: { id: treeRow.id, name: treeRow.name, rootPersonId: treeRow.rootPersonId },
     role: access.role,
-    people: people.map(({ treeId: _treeId, createdAt: _c, updatedAt: _u, ...rest }) => rest),
+    people: people.sort(compareNames).map(({ treeId: _treeId, createdAt: _c, updatedAt: _u, ...rest }) => rest),
     links: links.map(({ id, parentId, childId, kind }) => ({ id, parentId, childId, kind })),
     partnerships: partnerships.map(({ id, personAId, personBId, startDate, endDate, endReason }) => ({
       id,

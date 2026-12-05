@@ -71,6 +71,7 @@ export const en: Messages = {
     name: "Full name",
     nameHint: "Leave it blank if you don't know it",
     unnamed: "Unknown",
+    fullNameUnknown: "Full name not known",
     unknownTab: "Unknown",
     unknownBody: "For someone you know exists but whose name and details you don't. Fill them in later.",
     unknownCount: "How many",

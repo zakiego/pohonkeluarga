@@ -113,6 +113,13 @@ describe("get_person", () => {
       expect.objectContaining({ id: "b", start_date: "1970", end_date: "2001", end_reason: "widowed" }),
     ])
   })
+
+  it("gives each relative their nicknames, so one known only by nickname isn't blank", async () => {
+    const added = await call(editor, "add_person", { tree_id: "t1", nicknames: ["Halim"], relation: { type: "child", person_id: "a" } })
+    expect(added.isError).toBeUndefined()
+    const res = await call(viewer, "get_person", { tree_id: "t1", person_id: "a" })
+    expect(res.structuredContent?.children).toEqual([expect.objectContaining({ name: "", nicknames: ["Halim"] })])
+  })
 })
 
 describe("birth_order", () => {

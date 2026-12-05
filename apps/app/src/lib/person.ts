@@ -22,17 +22,42 @@ export type PersonView = {
 // Most unknown children added in one go.
 export const maxUnknown = 20
 
-// Someone known to exist whose name isn't known. They're stored with a blank
-// name and every screen shows a stand-in instead.
-export function isUnnamed(person: Pick<PersonView, "name">): boolean {
-  return !person.name.trim()
+type Naming = Pick<PersonView, "name" | "nicknames">
+
+// What a person is called on screen: their full name, or their main nickname
+// when the full name isn't known (families often know only what they call
+// someone). Null when neither is known.
+export function displayName(person: Naming): string | null {
+  return person.name.trim() || person.nicknames[0]?.trim() || null
 }
 
-// The nickname a tree card shows under the full name: the main one, unless
-// it only repeats words already in the name ("Budi" for "Budi Rahman").
-export function cardNickname(person: Pick<PersonView, "name" | "nicknames">): string | null {
-  const main = person.nicknames[0]
+// Someone known to exist with no name and no nickname. Every screen shows a
+// stand-in for them.
+export function isUnnamed(person: Naming): boolean {
+  return displayName(person) === null
+}
+
+// The nicknames shown next to the display name, leaving out the one already
+// standing in for a missing full name.
+export function extraNicknames(person: Naming): string[] {
+  return person.name.trim() ? person.nicknames : person.nicknames.slice(1)
+}
+
+// Alphabetical by display name, with the nameless last.
+export function compareNames(a: Naming, b: Naming): number {
+  const x = displayName(a)
+  const y = displayName(b)
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
+  return x.localeCompare(y, undefined, { sensitivity: "base" })
+}
+
+// The nickname a tree card shows under the name: the main one, unless it
+// only repeats words already in the name ("Budi" for "Budi Rahman"). With no
+// full name the main nickname is the name, so the next one shows, if any.
+export function cardNickname(person: Naming): string | null {
+  const main = extraNicknames(person)[0]
   if (!main) return null
+  if (!person.name.trim()) return main
   const words = new Set(person.name.toLocaleLowerCase().split(/[\s,]+/))
   return main.toLocaleLowerCase().split(/\s+/).every((word) => words.has(word)) ? null : main
 }
