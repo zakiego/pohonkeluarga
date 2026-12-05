@@ -4,6 +4,7 @@ import {
   indexFamily,
   isAncestor,
   lifeDateProblem,
+  linkPartnerProblem,
   orderedPair,
   parentLinkProblem,
   partnerIds,
@@ -86,6 +87,28 @@ describe("real-family checks", () => {
   it("blocks full and half siblings as partners", () => {
     expect(partnerProblem(index, "kid1", "kid2")).toBe("partner_sibling")
     expect(partnerProblem(index, "kid1", "half")).toBe("partner_sibling")
+  })
+
+  it("blocks a parent link that makes a spouse a parent or grandparent", () => {
+    expect(linkPartnerProblem(index, link("dad", "mom"))).toBe("partner_ancestor")
+    expect(linkPartnerProblem(index, link("mom", "grandpa"))).toBe("partner_ancestor")
+    expect(linkPartnerProblem(index, link("dad", "mom", "step"))).toBe("partner_ancestor")
+  })
+
+  it("blocks a biological parent link that makes spouses siblings", () => {
+    expect(linkPartnerProblem(index, link("grandpa", "mom"))).toBe("partner_sibling")
+    expect(linkPartnerProblem(index, link("grandpa", "mom", "adopted"))).toBeNull()
+  })
+
+  it("checks a link changing kind as the changed link", () => {
+    const adopted = indexFamily([...links, link("grandpa", "mom", "adopted")], partnerships)
+    expect(linkPartnerProblem(adopted, link("grandpa", "mom"))).toBe("partner_sibling")
+  })
+
+  it("allows a link that touches no marriage, and ignores a marriage already broken", () => {
+    expect(linkPartnerProblem(index, link("grandpa", "half"))).toBeNull()
+    const broken = indexFamily(links, [...partnerships, { id: "p2", personAId: "kid1", personBId: "kid2", startDate: null, endDate: null, endReason: null }])
+    expect(linkPartnerProblem(broken, link("x", "y"))).toBeNull()
   })
 
   it("allows cousins and in-laws as partners", () => {

@@ -7,6 +7,7 @@ import {
   indexFamily,
   lifeDateProblem,
   orderedPair,
+  linkPartnerProblem,
   parentLinkProblem,
   partnerProblem,
   partnershipDateProblem,
@@ -254,11 +255,14 @@ export async function addParentLink(
 ) {
   const parent = await requirePerson(access, treeId, parentId)
   const child = await requirePerson(access, treeId, childId)
+  const index = await loadIndex(access, treeId)
+  const id = newId()
   const problem =
-    parentLinkProblem(await loadIndex(access, treeId), parentId, childId, kind) ??
-    (kind === "biological" ? birthOrderProblem(parent.birthDate, child.birthDate) : null)
+    parentLinkProblem(index, parentId, childId, kind) ??
+    (kind === "biological" ? birthOrderProblem(parent.birthDate, child.birthDate) : null) ??
+    linkPartnerProblem(index, { id, parentId, childId, kind })
   if (problem) throw new AppError("invalid", problem)
-  await access.db.insert(parentChild).values({ id: newId(), treeId, parentId, childId, kind })
+  await access.db.insert(parentChild).values({ id, treeId, parentId, childId, kind })
 }
 
 // The parent link between two people, given as parent then child.
@@ -285,9 +289,12 @@ export async function updateParentLink(
   if (kind === "biological" && link.kind !== "biological") {
     const parent = await requirePerson(access, treeId, link.parentId)
     const child = await requirePerson(access, treeId, link.childId)
+    const index = await loadIndex(access, treeId)
     const problem =
-      parentLinkProblem(await loadIndex(access, treeId), link.parentId, link.childId, kind, link.id) ??
-      birthOrderProblem(parent.birthDate, child.birthDate)
+      parentLinkProblem(index, link.parentId, link.childId, kind, link.id) ??
+      birthOrderProblem(parent.birthDate, child.birthDate) ??
+      // Only a biological link makes siblings, so only this change can.
+      linkPartnerProblem(index, { ...link, kind })
     if (problem) throw new AppError("invalid", problem)
   }
   await access.db.update(parentChild).set({ kind }).where(eq(parentChild.id, link.id))
