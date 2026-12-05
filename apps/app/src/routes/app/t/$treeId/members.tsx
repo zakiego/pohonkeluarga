@@ -16,6 +16,7 @@ import { toast } from "@/components/ui/toast"
 import { createInvite, listMembers, removeMember, revokeInvite, updateMemberRole } from "@/functions/sharing"
 import { deleteTree, renameTree } from "@/functions/trees"
 import { getTreeData } from "@/functions/people"
+import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
 import { initials } from "@/lib/person"
@@ -155,7 +156,12 @@ function InviteDialog({ treeId }: { treeId: string }) {
 }
 
 function MembersPage() {
-  const data = Route.useLoaderData()
+  const loaded = Route.useLoaderData()
+  const data = useDevFixture(loaded, (fixtures, mode) =>
+    mode === "worst"
+      ? ({ ...loaded, ...fixtures.worstMembers, role: "owner", me: "me", treeName: fixtures.worstTreeName } as typeof loaded)
+      : null,
+  )
   const { treeId } = Route.useParams()
   const { t } = useT()
   const router = useRouter()
@@ -176,6 +182,7 @@ function MembersPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
+      <DevDataToggle modes={["worst"]} />
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="icon-sm" aria-label={t("common.back")} render={<Link to="/app/t/$treeId" params={{ treeId }} />}>
           <ArrowLeftIcon />
