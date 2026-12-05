@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import { requireTreeRole } from "@/server/access"
 import { parentChild, partnership } from "@/server/db/schema"
+import { maxUnknown } from "@/lib/person"
 import * as people from "@/server/people"
 
 export type { PersonInput } from "@/server/people"
@@ -18,6 +19,18 @@ export const createPerson = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), person: people.personFields, relation: people.relationInput }))
   .handler(async ({ data }) =>
     people.createPerson(await requireTreeRole(data.treeId, "editor"), data.treeId, data.person, data.relation),
+  )
+
+export const addUnknownRelatives = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      treeId: z.string(),
+      relation: people.relationInput.unwrap(),
+      count: z.number().int().min(1).max(maxUnknown),
+    }),
+  )
+  .handler(async ({ data }) =>
+    people.addUnknownRelatives(await requireTreeRole(data.treeId, "editor"), data.treeId, data.relation, data.count),
   )
 
 export const updatePerson = createServerFn({ method: "POST" })

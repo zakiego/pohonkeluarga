@@ -73,7 +73,6 @@ export function PersonForm({
           document.getElementById(badBirth ? "person-birth" : "person-death")?.focus()
           return
         }
-        if (!values.name.trim()) return
         setPending(true)
         try {
           await onSubmit({ ...values, name: values.name.trim() })
@@ -91,10 +90,11 @@ export function PersonForm({
               value={values.name}
               onChange={(e) => set("name", e.target.value)}
               maxLength={120}
-              required
               autoComplete="off"
+              aria-describedby="person-name-hint"
               {...words}
             />
+            <FieldDescription id="person-name-hint">{t("person.nameHint")}</FieldDescription>
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[3fr_2fr]">
             <Field>
@@ -198,7 +198,7 @@ export function PersonForm({
         </FieldGroup>
       </div>
       <div className="flex shrink-0 justify-end border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] in-data-keyboard:pb-3 md:px-5">
-        <Button type="submit" disabled={pending || !values.name.trim()} className="w-full md:w-auto">
+        <Button type="submit" disabled={pending} className="w-full md:w-auto">
           {pending && <Spinner data-icon="inline-start" />}
           {submitLabel}
         </Button>

@@ -168,6 +168,15 @@ describe("real-family rules", () => {
     expect(await kindOf("a", id)).toBe("adopted")
   })
 
+  it("adds a child with no name", async () => {
+    const res = await call(editor, "add_person", { tree_id: "t1", relation: { type: "child", person_id: "a" } })
+    expect(res.isError).toBeUndefined()
+    const id = (res.structuredContent as { id: string }).id
+    const row = await client.execute({ sql: "select name, gender from person where id = ?", args: [id] })
+    expect(row.rows[0]).toMatchObject({ name: "", gender: "unknown" })
+    expect(await kindOf("a", id)).toBe("biological")
+  })
+
   it("changes a link's kind with update_parent_link", async () => {
     await call(editor, "link_parent", { tree_id: "t1", parent_id: "a", child_id: "c" })
     const res = await call(editor, "update_parent_link", { tree_id: "t1", parent_id: "a", child_id: "c", kind: "step" })

@@ -10,12 +10,13 @@ import { buildFamily } from "@/components/tree/family"
 import { PersonForm, type PersonFormValues } from "@/components/tree/person-form"
 import { PersonSheet, type LinkRef } from "@/components/tree/person-sheet"
 import { LinkForm, type LinkTarget } from "@/components/tree/link-form"
-import { RelativeDialog, type RelativeType } from "@/components/tree/relative-dialog"
+import { RelativeDialog, type RelativeLink, type RelativeType } from "@/components/tree/relative-dialog"
 import { useBranchItems } from "@/components/tree/branch-items"
 import { TreeCanvas } from "@/components/tree/tree-canvas"
 import { ViewSettings, useTreeView } from "@/components/tree/view-settings"
 import {
   addParentLink,
+  addUnknownRelatives,
   addPartnership,
   createPerson,
   deletePerson,
@@ -98,6 +99,11 @@ function TreePage() {
   }
 
   const toFields = (values: PersonFormValues) => values
+  // How a new relative ties to the person they're added to.
+  const relationFor = (target: { type: RelativeType; personId: string }, link: RelativeLink) =>
+    target.type === "partner"
+      ? { ...target, endReason: link.status === "married" ? null : link.status }
+      : { ...target, kind: link.kind }
 
   return (
     <>
@@ -219,11 +225,17 @@ function TreePage() {
           onClose={() => setRelative(null)}
           onCreate={async (values, link) => {
             if (!relative) return
-            const relation =
-              relative.type === "partner"
-                ? { ...relative, endReason: link.status === "married" ? null : link.status }
-                : { ...relative, kind: link.kind }
+            const relation = relationFor(relative, link)
             const created = await run(() => createPerson({ data: { treeId, person: toFields(values), relation } }))
+            if (created.ok) {
+              setRelative(null)
+              setSelected(relative.personId)
+            }
+          }}
+          onCreateUnknown={async (count, link) => {
+            if (!relative) return
+            const relation = relationFor(relative, link)
+            const created = await run(() => addUnknownRelatives({ data: { treeId, relation, count } }))
             if (created.ok) {
               setRelative(null)
               setSelected(relative.personId)

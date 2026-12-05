@@ -226,10 +226,10 @@ const tools: Tool[] = [
   {
     name: "add_person",
     description:
-      "Add a person to a tree. Pass relation to link them at once, e.g. {type: 'child', person_id} makes the new person a child of person_id. Needs editor access.",
+      "Add a person to a tree. Pass relation to link them at once, e.g. {type: 'child', person_id} makes the new person a child of person_id. Leave name out for someone known to exist whose name isn't known, like the other two of three children. Needs editor access.",
     input: personPatch.extend({
       tree_id: id,
-      name: z.string().min(1),
+      name: z.string().optional().describe("Full name. Leave it out or pass \"\" when it isn't known; the tree shows them as unknown."),
       relation: z
         .object({
           type: z.enum(["parent", "child", "partner"]),
@@ -240,7 +240,7 @@ const tools: Tool[] = [
         .optional(),
     }),
     readOnly: false,
-    run: async (user, args: Patch & { tree_id: string; name: string; relation?: AddRelation }) => {
+    run: async (user, args: Patch & { tree_id: string; relation?: AddRelation }) => {
       const access = await treeAccessFor(user, args.tree_id, "editor")
       const relation = args.relation && {
         type: args.relation.type,

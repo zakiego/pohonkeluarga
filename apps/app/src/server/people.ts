@@ -15,6 +15,7 @@ import {
   type ParentLink,
 } from "@/lib/family"
 import { isPartialDate } from "@/lib/partial-date"
+import { maxUnknown } from "@/lib/person"
 import { AppError, type TreeAccess } from "./access"
 import { type Db, runBatch, type Write } from "./db/client"
 import { genders, parentChild, parentKinds, partnership, partnershipEnds, person, tree } from "./db/schema"
@@ -51,8 +52,10 @@ export const nicknameList = z
     })
   })
 
+// A blank name is a person known to exist whose name isn't known, like the
+// two children of an uncle when only the third is known.
 export const personFields = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().max(120).default(""),
   nicknames: nicknameList,
   gender: z.enum(genders),
   birthDate: partialDate,
@@ -212,6 +215,18 @@ export async function createPerson(
   }
   await runBatch(db, writes)
   return { id }
+}
+
+// Relatives who exist but aren't known: no name, no gender, no dates. Only
+// children come several at a time, since a person has at most two
+// biological parents and a list of nameless partners tells nobody anything.
+export async function addUnknownRelatives(access: TreeAccess, treeId: string, relation: RelationInput, count: number) {
+  if (!Number.isInteger(count) || count < 1 || count > maxUnknown) throw new AppError("invalid")
+  if (count > 1 && relation.type !== "child") throw new AppError("invalid", "unknown_count")
+  const blank = personFields.parse({ gender: "unknown", deceased: false })
+  const ids: string[] = []
+  for (let i = 0; i < count; i++) ids.push((await createPerson(access, treeId, blank, relation)).id)
+  return { ids }
 }
 
 export async function updatePerson(access: TreeAccess, treeId: string, personId: string, fields: PersonFields) {

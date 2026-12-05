@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react"
 import { EllipsisIcon, HeartIcon, Link2OffIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PersonAvatar } from "@/components/person-avatar"
+import { usePersonName } from "@/components/person-name"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -42,13 +43,14 @@ export function PersonSheet(props: Props) {
   const narrow = useIsNarrow()
   const person = props.personId ? props.family.byId.get(props.personId) : undefined
   const { t } = useT()
+  const nameOf = usePersonName()
   const subtitle = person ? (person.nicknames.length ? person.nicknames.map((n) => `“${n}”`).join(", ") : lifespan(person)) : ""
   const header = (Title: typeof SheetTitle, Description: typeof SheetDescription) =>
     person && (
       <div className="flex items-center gap-3 pr-10">
         <PersonAvatar person={person} className="size-12 text-sm" />
         <div className="min-w-0">
-          <Title className="break-words">{person.name}</Title>
+          <Title className="break-words">{nameOf(person)}</Title>
           <Description>{subtitle || t("common.unknown")}</Description>
         </div>
       </div>
@@ -90,6 +92,7 @@ function PersonDetails({
   onDelete,
 }: Props & { person: PersonView }) {
   const { t, locale } = useT()
+  const nameOf = usePersonName()
   const [confirmDelete, setConfirmDelete] = useState(false)
   // The last link asked about stays in state, so the dialog text doesn't go
   // blank while it animates out.
@@ -110,7 +113,7 @@ function PersonDetails({
     const rows = (ids: string[], link: (id: string, name: string) => Row | null) =>
       ids.flatMap((id) => {
         const relative = family.byId.get(id)
-        return relative ? [{ relative, ...(link(id, relative.name) ?? { ref: null, note: null, edit: null }) }] : []
+        return relative ? [{ relative, ...(link(id, nameOf(relative)) ?? { ref: null, note: null, edit: null }) }] : []
       })
     return [
       {
@@ -144,7 +147,7 @@ function PersonDetails({
       },
       { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id, eldest), () => null) },
     ].filter((g) => g.rows.length > 0)
-  }, [family, person, t, locale])
+  }, [family, person, t, locale, nameOf])
 
   const born = formatPartialDate(person.birthDate, locale)
   const died = formatPartialDate(person.deathDate, locale)
@@ -198,14 +201,14 @@ function PersonDetails({
                         <PersonAvatar person={relative} className="size-7 text-[10px]" />
                       </ItemMedia>
                       <ItemContent className="min-w-0">
-                        <ItemTitle className="max-w-full truncate">{relative.name}</ItemTitle>
+                        <ItemTitle className="max-w-full truncate">{nameOf(relative)}</ItemTitle>
                         <ItemDescription className="truncate">{[label, note, lifespan(relative)].filter(Boolean).join(" · ")}</ItemDescription>
                       </ItemContent>
                     </Item>
                     {canEdit && ref && edit && (
                       <DropdownMenu>
                         <DropdownMenuTrigger
-                          render={<Button variant="ghost" size="icon-sm" aria-label={`${t("common.more")}: ${relative.name}`} />}
+                          render={<Button variant="ghost" size="icon-sm" aria-label={`${t("common.more")}: ${nameOf(relative)}`} />}
                         >
                           <EllipsisIcon />
                         </DropdownMenuTrigger>
@@ -218,7 +221,7 @@ function PersonDetails({
                             <DropdownMenuItem
                               variant="destructive"
                               onClick={() => {
-                                setRemoving({ ref, name: relative.name })
+                                setRemoving({ ref, name: nameOf(relative) })
                                 setRemoveOpen(true)
                               }}
                             >
@@ -246,7 +249,7 @@ function PersonDetails({
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t("person.deleteTitle")}
-        body={t("person.deleteConfirm", { name: person.name })}
+        body={t("person.deleteConfirm", { name: nameOf(person) })}
         action={t("common.delete")}
         onConfirm={() => onDelete(person)}
       />
@@ -254,7 +257,7 @@ function PersonDetails({
         open={removeOpen}
         onOpenChange={setRemoveOpen}
         title={t("relation.remove")}
-        body={removing ? t("relation.removeConfirm", { a: person.name, b: removing.name }) : ""}
+        body={removing ? t("relation.removeConfirm", { a: nameOf(person), b: removing.name }) : ""}
         action={t("relation.remove")}
         onConfirm={async () => {
           if (removing) await onRemoveLink(removing.ref)
