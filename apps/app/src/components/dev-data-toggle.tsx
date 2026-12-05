@@ -5,7 +5,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router"
 // loader data for a fixture from `lib/worst-family.ts`. The fixtures load with
 // a dynamic import inside a dev check, so a production build drops them.
 
-export const devDataModes = ["demo", "worst", "empty", "one", "huge"] as const
+export const devDataModes = ["demo", "worst", "blended", "empty", "one", "huge"] as const
 export type DevDataMode = (typeof devDataModes)[number]
 type Fixtures = typeof import("@/lib/worst-family")
 
@@ -31,6 +31,7 @@ const labels: Record<DevDataMode | "real", string> = {
   real: "Real",
   demo: "Demo data",
   worst: "Worst case",
+  blended: "Blended family",
   empty: "Empty",
   one: "One",
   huge: "1,000 rows",

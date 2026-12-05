@@ -32,6 +32,24 @@ describe("layoutTree", () => {
     // The line leaves between mom and dad, the side away from stepdad.
     expect(Math.abs(startX - (x("mom") + x("dad") + 184) / 2)).toBeLessThan(1)
   })
+  it("puts each marriage's children under that couple, eldest first", () => {
+    // Mom married ex first (one child, born first), then husband (two).
+    const family = buildFamily(
+      [person("husband"), person("mom"), person("ex"), person("first", "1990"), person("a", "1995"), person("b", "1998")],
+      [link("mom", "first"), link("ex", "first"), link("mom", "a"), link("husband", "a"), link("mom", "b"), link("husband", "b")],
+      [
+        { id: "m1", personAId: "husband", personBId: "mom", startDate: null, endDate: null, endReason: null },
+        { id: "m2", personAId: "ex", personBId: "mom", startDate: null, endDate: null, endReason: "divorced" },
+      ],
+    )
+    const { placed } = layoutTree(family, "mom")
+    const x = (id: string) => placed.find((p) => p.id === id)!.x
+    const row = ["first", "a", "b"].sort((p, q) => x(p) - x(q))
+    // Whichever side each partner sits on, their children sit on that side.
+    const exOnLeft = x("ex") < x("husband")
+    expect(row).toEqual(exOnLeft ? ["first", "a", "b"] : ["a", "b", "first"])
+  })
+
   it("keeps an adopted child's line on the adoptive couple when birth parents are on record", () => {
     const family = buildFamily(
       [person("amom"), person("adad"), person("bmom"), person("bdad"), person("kid")],
