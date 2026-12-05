@@ -1,0 +1,51 @@
+// Family dates are often partial: a grandparent's birth year is known, the
+// day isn't. A partial date is stored as "YYYY", "YYYY-MM" or "YYYY-MM-DD".
+
+export type PartialDate = { year: number; month?: number; day?: number }
+
+const pattern = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
+
+export function parsePartialDate(value: string | null | undefined): PartialDate | null {
+  if (!value) return null
+  const match = pattern.exec(value.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = match[2] ? Number(match[2]) : undefined
+  const day = match[3] ? Number(match[3]) : undefined
+  if (month !== undefined && (month < 1 || month > 12)) return null
+  if (day !== undefined) {
+    const daysInMonth = new Date(Date.UTC(year, month!, 0)).getUTCDate()
+    if (day < 1 || day > daysInMonth) return null
+  }
+  return { year, month, day }
+}
+
+export function isPartialDate(value: string): boolean {
+  return parsePartialDate(value) !== null
+}
+
+export function formatPartialDate(value: string | null | undefined, locale: string): string | null {
+  const date = parsePartialDate(value)
+  if (!date) return null
+  const utc = new Date(Date.UTC(date.year, (date.month ?? 1) - 1, date.day ?? 1))
+  const options: Intl.DateTimeFormatOptions = { year: "numeric", timeZone: "UTC" }
+  if (date.month) options.month = "short"
+  if (date.day) options.day = "numeric"
+  return new Intl.DateTimeFormat(locale, options).format(utc)
+}
+
+// Whole years between two partial dates, or null when the years alone can't
+// say. With only years known, the answer can be off by one, so it is null
+// unless both months are known.
+export function yearsBetween(from: string | null | undefined, to: string | null | undefined): number | null {
+  const a = parsePartialDate(from)
+  const b = parsePartialDate(to)
+  if (!a || !b || !a.month || !b.month) return null
+  let years = b.year - a.year
+  if (b.month < a.month || (b.month === a.month && (b.day ?? 1) < (a.day ?? 1))) years--
+  return years >= 0 ? years : null
+}
+
+export function todayPartial(now = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
