@@ -41,6 +41,31 @@ jobs:
       - name: Build the site and the app
         run: bash scripts/build.sh
 
+  # The desktop app (apps/desktop): the sign-in screen's typecheck, and the Go
+  # side's vet and tests.
+  desktop:
+    name: Desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc -p tsconfig.json
+      - run: go vet ./...
+      - run: go test ./...
+
   # The writing rules in docs/style/writing.md.
   style:
     name: Style
