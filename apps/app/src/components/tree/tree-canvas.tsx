@@ -22,10 +22,12 @@ type View = { x: number; y: number; scale: number }
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 1.6
-// How much speed a fling keeps each millisecond. 0.995 coasts a fast flick
-// about 400px, close to a phone's own scroll.
-const FRICTION = 0.995
+// How much speed a fling keeps each millisecond. 0.996 coasts a fast flick
+// (2px per ms) about 500px, a little short of iOS scrolling (0.998).
+const FRICTION = 0.996
 const MAX_SPEED = 4
+// How far a finger can wobble on a tap before the press becomes a drag.
+const TAP_SLOP = 5
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
 const clampSpeed = (v: number) => Math.max(-MAX_SPEED, Math.min(MAX_SPEED, v))
@@ -162,6 +164,7 @@ export function TreeCanvas({
   const motion = useRef(0)
   const glideTarget = useRef<View | null>(null)
   const settle = useRef<number | undefined>(undefined)
+  const rasterScale = useRef(1)
   const cell = useRef(0)
   const box = useRef<DOMRect | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -177,14 +180,20 @@ export function TreeCanvas({
     const content = layer.current
     const grid = dots.current
     if (!content || !grid) return
-    // will-change only while moving: it keeps a pinch smooth, and dropping it
-    // after lets the browser redraw the text sharp at the new scale.
-    content.style.willChange = "transform"
-    window.clearTimeout(settle.current)
-    settle.current = window.setTimeout(() => {
-      if (layer.current) layer.current.style.willChange = "auto"
-    }, 180)
     content.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    if (scale !== rasterScale.current) {
+      // will-change keeps a zoom from redrawing the tree every frame. Once the
+      // scale settles, dropping it for one frame redraws the text sharp. A pan
+      // never gets here, so dragging never redraws the tree.
+      window.clearTimeout(settle.current)
+      settle.current = window.setTimeout(() => {
+        const el = layer.current
+        if (!el) return
+        rasterScale.current = view.current.scale
+        el.style.willChange = "auto"
+        requestAnimationFrame(() => (el.style.willChange = ""))
+      }, 200)
+    }
     // The dot grid is one tile bigger than the view on every side and slides
     // by less than a tile, so panning never repaints it.
     const size = 22 * scale
@@ -383,6 +392,14 @@ export function TreeCanvas({
   function onPointerMove(event: ReactPointerEvent) {
     const last = pointers.current.get(event.pointerId)
     if (!last) return
+    if (pointers.current.size === 1 && !gesture.current.moved) {
+      // The slop counts from where the finger went down, not from the last
+      // event, so a slow drag still starts. The finger hasn't moved as far as
+      // a tap might wobble yet, so the card under it can still be pressed.
+      if (Math.hypot(event.clientX - last.x, event.clientY - last.y) < TAP_SLOP) return
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+      gesture.current.moved = true
+    }
     const dx = event.clientX - last.x
     const dy = event.clientY - last.y
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -404,9 +421,6 @@ export function TreeCanvas({
       samples.current = []
       return
     }
-    if (!gesture.current.moved && Math.hypot(dx, dy) < 3) return
-    if (!gesture.current.moved) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    gesture.current.moved = true
     const now = performance.now()
     samples.current.push({ t: now, x: event.clientX, y: event.clientY })
     while (samples.current.length > 2 && now - samples.current[0]!.t > 100) samples.current.shift()
@@ -464,7 +478,7 @@ export function TreeCanvas({
         {/* Transforms are set by paint(), never by render, so a re-render
             can't reset the view. */}
         <div ref={dots} aria-hidden className="tree-dots pointer-events-none absolute will-change-transform" />
-        <div ref={layer} className="absolute top-0 left-0 origin-top-left [backface-visibility:hidden]" style={{ width, height }}>
+        <div ref={layer} className="absolute top-0 left-0 origin-top-left will-change-transform [backface-visibility:hidden]" style={{ width, height }}>
           {Array.from({ length: depths }, (_, depth) => (
             <span
               key={depth}
