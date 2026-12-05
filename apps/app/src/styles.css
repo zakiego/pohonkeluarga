@@ -1,6 +1,10 @@
 @layer ui-sdk;
 
-@import "tailwindcss";
+/* Scan src only. Without a .git folder (the Docker build), Tailwind also scans
+   .output, which the client build has just filled, so the server build's CSS
+   got a different hash than the file in public/ and the page linked a 404. */
+@import "tailwindcss" source(none);
+@source ".";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
