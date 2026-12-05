@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { PlusIcon, UsersIcon } from "lucide-react"
+import { AppHeader } from "@/components/app-header"
 import { FormSheet } from "@/components/form-sheet"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -95,133 +96,149 @@ function TreePage() {
   const toFields = (values: PersonFormValues) => values
 
   return (
-    <main className="relative flex min-h-0 flex-1 flex-col">
-      <DevDataToggle />
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
-        <h1 className="min-w-0 truncate text-sm font-semibold">{data.tree.name}</h1>
-        <span className="hidden text-sm text-muted-foreground sm:inline">· {t("trees.people", { count: family.people.length })}</span>
-        <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" variant="ghost" render={<Link to="/app/t/$treeId/members" params={{ treeId }} />}>
-            <UsersIcon data-icon="inline-start" />
-            <span className="hidden sm:inline">{t("sharing.title")}</span>
-          </Button>
-          {canEdit && family.people.length > 0 && (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <PlusIcon data-icon="inline-start" />
-              {t("person.add")}
+    <>
+      <AppHeader
+        title={
+          <>
+            <h1 className="min-w-0 truncate text-sm font-semibold">{data.tree.name}</h1>
+            <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">
+              · {t("trees.people", { count: family.people.length })}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("sharing.title")}
+              className="max-sm:size-8 max-sm:p-0!"
+              render={<Link to="/app/t/$treeId/members" params={{ treeId }} />}
+            >
+              <UsersIcon data-icon="inline-start" />
+              <span className="hidden sm:inline">{t("sharing.title")}</span>
             </Button>
+            {canEdit && family.people.length > 0 && (
+              <Button size="sm" aria-label={t("person.add")} className="max-sm:size-8 max-sm:p-0!" onClick={() => setCreating(true)}>
+                <PlusIcon data-icon="inline-start" />
+                <span className="hidden sm:inline">{t("person.add")}</span>
+              </Button>
+            )}
+          </>
+        }
+      />
+      <main className="relative flex min-h-0 flex-1 flex-col">
+        <DevDataToggle />
+        <div className="relative min-h-[calc(100dvh-3.5rem)] flex-1">
+          {focusId ? (
+            <TreeCanvas family={family} focusId={focusId} rootId={rootId!} display={view} selectedId={selected} onSelect={setSelected}>
+              <ViewSettings
+                view={view}
+                onChange={setView}
+                branches={branchItems}
+                branch={rootId!}
+                onBranchChange={pickBranch}
+              />
+            </TreeCanvas>
+          ) : (
+            <Empty className="absolute inset-0">
+              <EmptyHeader>
+                <EmptyTitle>{canEdit ? t("tree.emptyTitle") : t("tree.emptyViewer")}</EmptyTitle>
+              </EmptyHeader>
+              {canEdit && (
+                <EmptyContent>
+                  <Button onClick={() => setCreating(true)}>
+                    <PlusIcon data-icon="inline-start" />
+                    {t("person.addFirst")}
+                  </Button>
+                </EmptyContent>
+              )}
+            </Empty>
           )}
         </div>
-      </div>
-      <div className="relative min-h-[calc(100dvh-6.5rem)] flex-1">
-        {focusId ? (
-          <TreeCanvas family={family} focusId={focusId} rootId={rootId!} display={view} selectedId={selected} onSelect={setSelected}>
-            <ViewSettings
-              view={view}
-              onChange={setView}
-              branches={branchItems}
-              branch={rootId!}
-              onBranchChange={pickBranch}
-            />
-          </TreeCanvas>
-        ) : (
-          <Empty className="absolute inset-0">
-            <EmptyHeader>
-              <EmptyTitle>{canEdit ? t("tree.emptyTitle") : t("tree.emptyViewer")}</EmptyTitle>
-            </EmptyHeader>
-            {canEdit && (
-              <EmptyContent>
-                <Button onClick={() => setCreating(true)}>
-                  <PlusIcon data-icon="inline-start" />
-                  {t("person.addFirst")}
-                </Button>
-              </EmptyContent>
-            )}
-          </Empty>
-        )}
-      </div>
 
-      <PersonSheet
-        family={family}
-        personId={selected}
-        focusId={focusId}
-        canEdit={canEdit}
-        onClose={() => setSelected(null)}
-        onOpen={setSelected}
-        onFocus={(id) => {
-          setFocusChoice(id)
-          setSelected(null)
-          if (canEdit) void setRootPerson({ data: { treeId, personId: id } })
-        }}
-        onEdit={setEditing}
-        onAddRelative={(type, personId) => setRelative({ type, personId })}
-        onRemoveLink={async (link: LinkRef) => {
-          await run(() =>
-            link.kind === "parent"
-              ? removeParentLink({ data: { treeId, linkId: link.id } })
-              : removePartnership({ data: { treeId, partnershipId: link.id } }),
-          )
-        }}
-        onDelete={async (person) => {
-          const done = await run(() => deletePerson({ data: { treeId, personId: person.id } }), t("person.deleted"))
-          if (done.ok) setSelected(null)
-        }}
-      />
-
-      <FormSheet
-        open={creating || Boolean(editing)}
-        onOpenChange={(open) => !open && (setCreating(false), setEditing(null))}
-        title={editing ? t("person.editTitle") : family.people.length ? t("person.add") : t("person.addFirst")}
-      >
-        <PersonForm
-          key={editing?.id ?? "new"}
-          initial={editing ?? undefined}
-          submitLabel={t("common.save")}
-          onSubmit={async (values) => {
-            if (editing) {
-              const ok = await run(() => updatePerson({ data: { treeId, personId: editing.id, person: toFields(values) } }), t("person.saved"))
-              if (ok.ok) setEditing(null)
-            } else {
-              const created = await run(() => createPerson({ data: { treeId, person: toFields(values) } }))
-              if (created.ok) {
-                setCreating(false)
-                setSelected(created.value.id)
-              }
-            }
+        <PersonSheet
+          family={family}
+          personId={selected}
+          focusId={focusId}
+          canEdit={canEdit}
+          onClose={() => setSelected(null)}
+          onOpen={setSelected}
+          onFocus={(id) => {
+            setFocusChoice(id)
+            setSelected(null)
+            if (canEdit) void setRootPerson({ data: { treeId, personId: id } })
+          }}
+          onEdit={setEditing}
+          onAddRelative={(type, personId) => setRelative({ type, personId })}
+          onRemoveLink={async (link: LinkRef) => {
+            await run(() =>
+              link.kind === "parent"
+                ? removeParentLink({ data: { treeId, linkId: link.id } })
+                : removePartnership({ data: { treeId, partnershipId: link.id } }),
+            )
+          }}
+          onDelete={async (person) => {
+            const done = await run(() => deletePerson({ data: { treeId, personId: person.id } }), t("person.deleted"))
+            if (done.ok) setSelected(null)
           }}
         />
-      </FormSheet>
 
-      <RelativeDialog
-        family={family}
-        target={relative}
-        onClose={() => setRelative(null)}
-        onCreate={async (values) => {
-          if (!relative) return
-          const created = await run(() => createPerson({ data: { treeId, person: toFields(values), relation: relative } }))
-          if (created.ok) {
-            setRelative(null)
-            setSelected(relative.personId)
-          }
-        }}
-        onLink={async (otherId) => {
-          if (!relative) return
-          const { type, personId } = relative
-          const done = await run(() =>
-            type === "partner"
-              ? addPartnership({ data: { treeId, personId, partnerId: otherId } })
-              : addParentLink({
-                  data: {
-                    treeId,
-                    parentId: type === "parent" ? otherId : personId,
-                    childId: type === "parent" ? personId : otherId,
-                    kind: "biological",
-                  },
-                }),
-          )
-          if (done.ok) setRelative(null)
-        }}
-      />
-    </main>
+        <FormSheet
+          open={creating || Boolean(editing)}
+          onOpenChange={(open) => !open && (setCreating(false), setEditing(null))}
+          title={editing ? t("person.editTitle") : family.people.length ? t("person.add") : t("person.addFirst")}
+        >
+          <PersonForm
+            key={editing?.id ?? "new"}
+            initial={editing ?? undefined}
+            submitLabel={t("common.save")}
+            onSubmit={async (values) => {
+              if (editing) {
+                const ok = await run(() => updatePerson({ data: { treeId, personId: editing.id, person: toFields(values) } }), t("person.saved"))
+                if (ok.ok) setEditing(null)
+              } else {
+                const created = await run(() => createPerson({ data: { treeId, person: toFields(values) } }))
+                if (created.ok) {
+                  setCreating(false)
+                  setSelected(created.value.id)
+                }
+              }
+            }}
+          />
+        </FormSheet>
+
+        <RelativeDialog
+          family={family}
+          target={relative}
+          onClose={() => setRelative(null)}
+          onCreate={async (values) => {
+            if (!relative) return
+            const created = await run(() => createPerson({ data: { treeId, person: toFields(values), relation: relative } }))
+            if (created.ok) {
+              setRelative(null)
+              setSelected(relative.personId)
+            }
+          }}
+          onLink={async (otherId) => {
+            if (!relative) return
+            const { type, personId } = relative
+            const done = await run(() =>
+              type === "partner"
+                ? addPartnership({ data: { treeId, personId, partnerId: otherId } })
+                : addParentLink({
+                    data: {
+                      treeId,
+                      parentId: type === "parent" ? otherId : personId,
+                      childId: type === "parent" ? personId : otherId,
+                      kind: "biological",
+                    },
+                  }),
+            )
+            if (done.ok) setRelative(null)
+          }}
+        />
+      </main>
+    </>
   )
 }
