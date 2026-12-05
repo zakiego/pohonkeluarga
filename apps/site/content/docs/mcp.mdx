@@ -57,6 +57,16 @@ Families often know who came first long after the dates are forgotten. `birth_or
 { "tree_id": "<tree>", "person_id": "<person>", "birth_order": 4 }
 ```
 
+### Unknown people
+
+Sometimes you know a person exists and nothing else, like an uncle with three children when you only know one. Call `add_person` without a `name`, or with `""`, and link them with `relation`. Call it once for each unknown person.
+
+```json
+{ "tree_id": "<tree>", "relation": { "type": "child", "person_id": "<uncle>" } }
+```
+
+They come back from `get_tree`, `get_person` and `find_people` with `"name": ""`, and the app shows them as unknown. Give them a name later with `update_person`.
+
 ### Ending a marriage
 
 `link_partners` sets the dates and `end_reason` only when it creates the link, and answers `exists` after that. To change a marriage later, call `update_partnership` with the two people in either order. Only the fields you pass change, and `null` clears one. It answers `not_found` when the two aren't linked.
