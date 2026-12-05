@@ -1,8 +1,11 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ReactNode } from "react"
+import { I18nProvider } from "@/i18n/context"
+import { getLocale } from "@/i18n/locale"
 import appCss from "../styles.css?url"
 
 export const Route = createRootRoute({
+  loader: async () => ({ locale: await getLocale() }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -21,7 +24,12 @@ export const Route = createRootRoute({
 })
 
 function Root() {
-  return <Outlet />
+  const { locale } = Route.useLoaderData()
+  return (
+    <I18nProvider locale={locale}>
+      <Outlet />
+    </I18nProvider>
+  )
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
