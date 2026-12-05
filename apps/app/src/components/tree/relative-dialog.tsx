@@ -6,7 +6,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
-import { lifespan, shortName } from "@/lib/person"
+import { lifespan } from "@/lib/person"
 import type { Family } from "./family"
 import { ParentKindToggle, PartnerStatusToggle, type ParentKind, type PartnerStatus } from "./link-form"
 import { PersonForm, type PersonFormValues } from "./person-form"
@@ -63,7 +63,7 @@ export function RelativeDialog({
       title={
         <>
           {title}
-          {person && <span className="font-normal text-muted-foreground"> · {shortName(person)}</span>}
+          {person && <span className="font-normal text-muted-foreground"> · {person.name}</span>}
         </>
       }
     >
