@@ -16,6 +16,7 @@ import { toast } from "@/components/ui/toast"
 import { createInvite, listMembers, removeMember, revokeInvite, updateMemberRole } from "@/functions/sharing"
 import { deleteTree, renameTree } from "@/functions/trees"
 import { getTreeData } from "@/functions/people"
+import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
 import { initials } from "@/lib/person"
@@ -155,7 +156,12 @@ function InviteDialog({ treeId }: { treeId: string }) {
 }
 
 function MembersPage() {
-  const data = Route.useLoaderData()
+  const loaded = Route.useLoaderData()
+  const data = useDevFixture(loaded, (fixtures, mode) =>
+    mode === "worst"
+      ? ({ ...loaded, ...fixtures.worstMembers, role: "owner", me: "me", treeName: fixtures.worstTreeName } as typeof loaded)
+      : null,
+  )
   const { treeId } = Route.useParams()
   const { t } = useT()
   const router = useRouter()
@@ -176,6 +182,7 @@ function MembersPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
+      <DevDataToggle modes={["worst"]} />
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="icon-sm" aria-label={t("common.back")} render={<Link to="/app/t/$treeId" params={{ treeId }} />}>
           <ArrowLeftIcon />
@@ -192,14 +199,14 @@ function MembersPage() {
                 <AvatarFallback className="text-xs font-semibold">{initials(member.name)}</AvatarFallback>
               </Avatar>
             </ItemMedia>
-            <ItemContent className="min-w-0">
-              <ItemTitle className="max-w-full truncate">
-                {member.name}
-                {member.userId === data.me && <span className="font-normal text-muted-foreground">({t("sharing.you")})</span>}
+            <ItemContent className="min-w-0 basis-40">
+              <ItemTitle className="max-w-full">
+                <span className="truncate">{member.name}</span>
+                {member.userId === data.me && <span className="shrink-0 font-normal text-muted-foreground">({t("sharing.you")})</span>}
               </ItemTitle>
               <ItemDescription className="truncate">{member.email}</ItemDescription>
             </ItemContent>
-            <ItemActions>
+            <ItemActions className="ml-auto">
               {isOwner ? (
                 <RoleSelect
                   value={member.role}
@@ -228,13 +235,13 @@ function MembersPage() {
         ))}
         {data.invites.map((invite) => (
           <Item key={invite.id} variant="outline" className="border-dashed">
-            <ItemContent className="min-w-0">
+            <ItemContent className="min-w-0 basis-40">
               <ItemTitle className="max-w-full truncate">{invite.email}</ItemTitle>
               <ItemDescription>
                 {t("sharing.pending")} · {t(`roles.${invite.role}`)}
               </ItemDescription>
             </ItemContent>
-            <ItemActions>
+            <ItemActions className="ml-auto">
               <Button variant="ghost" size="sm" onClick={() => void run(() => revokeInvite({ data: { treeId, inviteId: invite.id } }))}>
                 {t("sharing.revoke")}
               </Button>

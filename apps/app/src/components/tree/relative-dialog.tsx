@@ -60,7 +60,7 @@ export function RelativeDialog({
             {person && <span className="font-normal text-muted-foreground"> · {shortName(person)}</span>}
           </DialogTitle>
         </DialogHeader>
-        <Tabs value={tab} onValueChange={(value: string | null) => value && setTab(value)}>
+        <Tabs className="min-w-0" value={tab} onValueChange={(value: string | null) => value && setTab(value)}>
           {candidates.length > 0 && (
             <TabsList className="w-full">
               <TabsTrigger value="new">{t("person.createNew")}</TabsTrigger>
@@ -74,13 +74,13 @@ export function RelativeDialog({
             <Command className="rounded-lg ring-1 ring-foreground/10">
               <CommandInput placeholder={t("person.search")} />
               <CommandList className="max-h-72">
-                <CommandEmpty>{t("person.noResults")}</CommandEmpty>
+                <CommandEmpty className="empty:py-0">{t("person.noResults")}</CommandEmpty>
                 <CommandGroup>
                   {candidates.map((p) => (
                     <CommandItem key={p.id} value={p.id} keywords={p.nicknames} onSelect={() => void onLink(p.id)}>
                       <PersonAvatar person={p} className="size-6 text-[10px]" />
                       <span className="truncate">{p.name}</span>
-                      <span className="ml-auto text-xs text-muted-foreground">{lifespan(p)}</span>
+                      <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{lifespan(p)}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>

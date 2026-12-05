@@ -10,6 +10,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle }
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { createTree, listTrees } from "@/functions/trees"
+import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
 
@@ -67,10 +68,12 @@ function NewTreeDialog({ trigger }: { trigger: React.ReactElement }) {
 }
 
 function TreesPage() {
-  const trees = Route.useLoaderData()
+  const loaded = Route.useLoaderData()
+  const trees = useDevFixture(loaded, (fixtures, mode) => fixtures.fixtureTrees(mode) as typeof loaded)
   const { t } = useT()
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+      <DevDataToggle />
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-lg font-semibold">{t("trees.title")}</h1>
         {trees.length > 0 && (
