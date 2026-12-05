@@ -82,9 +82,12 @@ function InvitePage() {
                     variant="outline"
                     className="w-full"
                     onClick={async () => {
-                      await authClient.signOut()
-                      await router.invalidate()
-                      await router.navigate({ to: "/login", search: { next: `/invite/${token}` } })
+                      try {
+                        await authClient.signOut()
+                        await router.navigate({ to: "/login", search: { next: `/invite/${token}` } })
+                      } catch (error) {
+                        toast.error(t(errorKey(error)))
+                      }
                     }}
                   >
                     {t("sharing.useOtherAccount")}

@@ -98,7 +98,10 @@ function PersonDetails({
 }: Props & { person: PersonView }) {
   const { t, locale } = useT()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // The last link asked about stays in state, so the dialog text doesn't go
+  // blank while it animates out.
   const [removing, setRemoving] = useState<{ ref: LinkRef; name: string } | null>(null)
+  const [removeOpen, setRemoveOpen] = useState(false)
   const kin = useMemo(() => kinshipFrom(family.index, family.people, person.id), [family, person])
 
   // Each relative with the link that ties them to this person, so an editor
@@ -192,8 +195,8 @@ function PersonDetails({
                 const k = kin.get(relative.id)
                 const label = k && k !== "self" ? t(kinshipKey(k, relative.gender)) : null
                 return (
-                  <div key={relative.id} className="flex items-center gap-1">
-                    <Item size="sm" className="min-w-0 flex-1 px-2 py-1.5" render={<button type="button" onClick={() => onOpen(relative.id)} />}>
+                  <div key={relative.id} role="listitem" className="flex items-center gap-1">
+                    <Item size="sm" className="min-w-0 flex-1 px-2 py-1.5 hover:bg-muted" render={<button type="button" onClick={() => onOpen(relative.id)} />}>
                       <ItemMedia>
                         <PersonAvatar person={relative} className="size-7 text-[10px]" />
                       </ItemMedia>
@@ -210,7 +213,10 @@ function PersonDetails({
                               variant="ghost"
                               size="icon-sm"
                               aria-label={t("relation.remove")}
-                              onClick={() => setRemoving({ ref, name: relative.name })}
+                              onClick={() => {
+                                setRemoving({ ref, name: relative.name })
+                                setRemoveOpen(true)
+                              }}
                             />
                           }
                         >
@@ -241,8 +247,8 @@ function PersonDetails({
         onConfirm={() => onDelete(person)}
       />
       <ConfirmDialog
-        open={Boolean(removing)}
-        onOpenChange={(open) => !open && setRemoving(null)}
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
         title={t("relation.remove")}
         body={removing ? t("relation.removeConfirm", { a: person.name, b: removing.name }) : ""}
         action={t("relation.remove")}

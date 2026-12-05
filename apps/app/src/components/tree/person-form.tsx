@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -41,14 +41,20 @@ export function PersonForm({
     value: values[key] ?? "",
     onChange: (e: { target: { value: string } }) => set(key, e.target.value || null),
   })
+  // Date errors wait until the field is left or the form is sent, so typing
+  // "1" doesn't announce an error before "1950" is finished.
+  const [touched, setTouched] = useState({ birth: false, death: false })
   const badBirth = Boolean(values.birthDate && !isPartialDate(values.birthDate))
   const badDeath = Boolean(values.deceased && values.deathDate && !isPartialDate(values.deathDate))
+  const showBirth = badBirth && touched.birth
+  const showDeath = badDeath && touched.death
 
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={async (event) => {
         event.preventDefault()
+        setTouched({ birth: true, death: true })
         if (!values.name.trim() || badBirth || badDeath) return
         setPending(true)
         try {
@@ -82,10 +88,17 @@ export function PersonForm({
           </FieldSet>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field data-invalid={badBirth || undefined}>
+          <Field data-invalid={showBirth || undefined}>
             <FieldLabel htmlFor="person-birth">{t("person.birthDate")}</FieldLabel>
-            <Input id="person-birth" inputMode="numeric" placeholder="1950-08-17" aria-invalid={badBirth || undefined} {...text("birthDate")} />
-            {badBirth && <FieldError>{t("errors.invalid_date")}</FieldError>}
+            <Input
+              id="person-birth"
+              inputMode="numeric"
+              placeholder="1950-08-17"
+              aria-invalid={showBirth || undefined}
+              onBlur={() => setTouched((v) => ({ ...v, birth: true }))}
+              {...text("birthDate")}
+            />
+            {showBirth ? <FieldError>{t("errors.invalid_date")}</FieldError> : <FieldDescription>{t("person.dateHint")}</FieldDescription>}
           </Field>
           <Field>
             <FieldLabel htmlFor="person-birthplace">{t("person.birthPlace")}</FieldLabel>
@@ -98,10 +111,17 @@ export function PersonForm({
         </Field>
         {values.deceased && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field data-invalid={badDeath || undefined}>
+            <Field data-invalid={showDeath || undefined}>
               <FieldLabel htmlFor="person-death">{t("person.deathDate")}</FieldLabel>
-              <Input id="person-death" inputMode="numeric" placeholder="2010" aria-invalid={badDeath || undefined} {...text("deathDate")} />
-              {badDeath && <FieldError>{t("errors.invalid_date")}</FieldError>}
+              <Input
+                id="person-death"
+                inputMode="numeric"
+                placeholder="2010"
+                aria-invalid={showDeath || undefined}
+                onBlur={() => setTouched((v) => ({ ...v, death: true }))}
+                {...text("deathDate")}
+              />
+              {showDeath && <FieldError>{t("errors.invalid_date")}</FieldError>}
             </Field>
             <Field>
               <FieldLabel htmlFor="person-deathplace">{t("person.deathPlace")}</FieldLabel>

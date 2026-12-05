@@ -142,10 +142,17 @@ export function TreeCanvas({
   // Jumps the view makes on a button (center, fit, zoom buttons) glide; drags,
   // pinches and the wheel follow the hand directly.
   const [gliding, setGliding] = useState(false)
+  const glideTimer = useRef<number | undefined>(undefined)
   const glide = () => {
+    window.clearTimeout(glideTimer.current)
     setGliding(true)
-    window.setTimeout(() => setGliding(false), 320)
+    glideTimer.current = window.setTimeout(() => setGliding(false), 320)
   }
+  const stopGlide = () => {
+    window.clearTimeout(glideTimer.current)
+    setGliding(false)
+  }
+  useEffect(() => () => window.clearTimeout(glideTimer.current), [])
 
   function centerOn(id: string, scale = view.scale, animate = false) {
     const box = viewport.current?.getBoundingClientRect()
@@ -222,11 +229,16 @@ export function TreeCanvas({
     if (!el) return
     function onWheel(event: WheelEvent) {
       event.preventDefault()
+      stopGlide()
+      const box = el!.getBoundingClientRect()
+      // Line and page deltas (Firefox mouse wheels) become pixels.
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? box.height : 1
+      const dx = event.deltaX * unit
+      const dy = event.deltaY * unit
       if (event.ctrlKey || event.metaKey) {
-        const box = el!.getBoundingClientRect()
-        zoomAt(Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top)
+        zoomAt(Math.exp(-Math.max(-10, Math.min(10, dy)) * 0.01), event.clientX - box.left, event.clientY - box.top)
       } else {
-        setView((v) => ({ ...v, x: v.x - event.deltaX, y: v.y - event.deltaY }))
+        setView((v) => ({ ...v, x: v.x - dx, y: v.y - dy }))
       }
     }
     el.addEventListener("wheel", onWheel, { passive: false })
@@ -244,6 +256,7 @@ export function TreeCanvas({
   function onPointerDown(event: ReactPointerEvent) {
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.current.size === 1) gesture.current = { moved: false, pinch: null }
+    stopGlide()
   }
 
   function onPointerMove(event: ReactPointerEvent) {
@@ -288,7 +301,11 @@ export function TreeCanvas({
         role="application"
         aria-label={t("tree.canvasLabel")}
         tabIndex={0}
-        className="tree-dots absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
+        className={cn(
+          "tree-dots absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing",
+          gliding &&
+            "transition-[background-position,background-size] duration-300 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none",
+        )}
         style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${22 * view.scale}px ${22 * view.scale}px` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -337,7 +354,8 @@ export function TreeCanvas({
                 type="button"
                 // detail is 0 for Enter or Space, which never follows a drag.
                 onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onSelect(id)}
-                onFocus={() => revealCard(id)}
+                // Only keyboard focus moves the view; a press already sees the card.
+                onFocus={(event) => event.currentTarget.matches(":focus-visible") && revealCard(id)}
                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
                 className={cn(
                   "absolute flex items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

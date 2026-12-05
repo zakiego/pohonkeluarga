@@ -81,6 +81,7 @@ export const id = {
     death: "Wafat",
     deathDate: "Tanggal wafat",
     deathPlace: "Tempat wafat",
+    dateHint: "Tahun saja juga boleh",
     notes: "Catatan",
     age: "{count} tahun",
     deleteConfirm: "Hapus {name}? Hubungannya dengan orang lain ikut terhapus.",

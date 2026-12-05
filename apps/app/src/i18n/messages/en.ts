@@ -80,6 +80,7 @@ export const en: Messages = {
     death: "Died",
     deathDate: "Date of death",
     deathPlace: "Place of death",
+    dateHint: "A year alone is fine",
     notes: "Notes",
     age: "{count, plural, one {# year old} other {# years old}}",
     deleteConfirm: "Delete {name}? Their links to others go too.",
