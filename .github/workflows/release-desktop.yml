@@ -1,6 +1,6 @@
 name: Release desktop app
 
-# Push a tag like desktop-v0.2.0 that matches "version" in apps/desktop/mygo.config.ts.
+# Push a tag like desktop-v0.2.0 that matches "version" in apps/desktop/mygo.json.
 # Each platform is built, signed for updates and uploaded to a draft release,
 # then the release is published, which is when installed apps see the update.
 # Desktop releases never become the repository's latest release: that stays the
@@ -20,9 +20,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check the tag matches the app version
         run: |
-          version=$(sed -n 's/^  version: "\(.*\)",$/\1/p' apps/desktop/mygo.config.ts)
+          version=$(jq -r .version apps/desktop/mygo.json)
           if [ "desktop-v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME doesn't match version $version in apps/desktop/mygo.config.ts"
+            echo "Tag $GITHUB_REF_NAME doesn't match version $version in apps/desktop/mygo.json"
             exit 1
           fi
       - name: Create the draft release
@@ -56,13 +56,6 @@ jobs:
         with:
           go-version-file: apps/desktop/go.mod
           cache-dependency-path: apps/desktop/go.sum
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      # The whole workspace: the sign-in screen uses the web app's components.
-      - run: pnpm install --frozen-lockfile
       - name: Install NSIS for the Windows installer
         if: matrix.name == 'Windows'
         run: sudo apt-get update && sudo apt-get install -y nsis
@@ -70,7 +63,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: pnpm exec mygo build -platform "${{ matrix.platform }}" -upload
+        run: go tool mygo build -platform "${{ matrix.platform }}" -upload
 
   publish:
     needs: build
