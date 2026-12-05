@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from "react"
-import { HeartIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon, XIcon } from "lucide-react"
+import { EllipsisIcon, HeartIcon, Link2OffIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PersonAvatar } from "@/components/person-avatar"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useIsNarrow } from "@/hooks/use-is-narrow"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
@@ -15,6 +15,7 @@ import { kinshipFrom, kinshipKey } from "@/lib/kinship"
 import { formatPartialDate } from "@/lib/partial-date"
 import { compareBirth, lifespan, type PersonView } from "@/lib/person"
 import type { Family } from "./family"
+import type { LinkTarget } from "./link-form"
 import type { RelativeType } from "./relative-dialog"
 
 export type LinkRef = { kind: "parent"; id: string } | { kind: "partner"; id: string }
@@ -29,6 +30,7 @@ type Props = {
   onFocus: (id: string) => void
   onEdit: (person: PersonView) => void
   onAddRelative: (type: RelativeType, personId: string) => void
+  onEditLink: (target: LinkTarget) => void
   onRemoveLink: (link: LinkRef) => Promise<void>
   onDelete: (person: PersonView) => Promise<void>
 }
@@ -84,6 +86,7 @@ function PersonDetails({
   onFocus,
   onEdit,
   onAddRelative,
+  onEditLink,
   onRemoveLink,
   onDelete,
 }: Props & { person: PersonView }) {
@@ -104,38 +107,40 @@ function PersonDetails({
       (family.index.partnersOf.get(person.id) ?? []).find((p) => p.personAId === other || p.personBId === other)
     const byBirth = (a: string, b: string) => compareBirth(family.byId.get(a) ?? noBirth, family.byId.get(b) ?? noBirth)
     const kindNote = (kind: string) => (kind === "biological" ? null : t(`relation.${kind as "adopted" | "step"}`))
-    const rows = (ids: string[], link: (id: string) => { ref: LinkRef; note: string | null } | null) =>
+    type Row = { ref: LinkRef; note: string | null; edit: LinkTarget }
+    const rows = (ids: string[], link: (id: string, name: string) => Row | null) =>
       ids.flatMap((id) => {
         const relative = family.byId.get(id)
-        return relative ? [{ relative, ...(link(id) ?? { ref: null, note: null }) }] : []
+        return relative ? [{ relative, ...(link(id, relative.name) ?? { ref: null, note: null, edit: null }) }] : []
       })
     return [
       {
         title: t("person.parents"),
-        rows: rows(parentIds(family.index, person.id), (id) => {
+        rows: rows(parentIds(family.index, person.id), (id, name) => {
           const l = parentLink(id, person.id)
-          return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind) } : null
+          return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind), edit: { kind: "parent", link: l, name } } : null
         }),
       },
       {
         title: t("person.partners"),
-        rows: rows(partnerIds(family.index, person.id), (id) => {
+        rows: rows(partnerIds(family.index, person.id), (id, name) => {
           const p = partnerLink(id)
           if (!p) return null
           const since = formatPartialDate(p.startDate, locale)
+          const until = formatPartialDate(p.endDate, locale)
           const note = p.endReason
-            ? t(`relation.${p.endReason as "divorced" | "widowed"}`)
+            ? [t(`relation.${p.endReason as "divorced" | "widowed"}`), since && until ? `${since}–${until}` : until].filter(Boolean).join(" ")
             : since
               ? t("person.married", { date: since })
               : null
-          return { ref: { kind: "partner", id: p.id }, note }
+          return { ref: { kind: "partner", id: p.id }, note, edit: { kind: "partner", partnership: p, name } }
         }),
       },
       {
         title: t("person.children"),
-        rows: rows(childIds(family.index, person.id).sort(byBirth), (id) => {
+        rows: rows(childIds(family.index, person.id).sort(byBirth), (id, name) => {
           const l = parentLink(person.id, id)
-          return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind) } : null
+          return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind), edit: { kind: "parent", link: l, name } } : null
         }),
       },
       { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id, byBirth), () => null) },
@@ -184,7 +189,7 @@ function PersonDetails({
           <section key={group.title} className="flex flex-col gap-1">
             <h3 className="px-2 text-xs font-medium text-muted-foreground">{group.title}</h3>
             <ItemGroup className="gap-1">
-              {group.rows.map(({ relative, ref, note }) => {
+              {group.rows.map(({ relative, ref, note, edit }) => {
                 const k = kin.get(relative.id)
                 const label = k && k !== "self" ? t(kinshipKey(k, relative.gender)) : null
                 return (
@@ -198,25 +203,32 @@ function PersonDetails({
                         <ItemDescription className="truncate">{[label, note, lifespan(relative)].filter(Boolean).join(" · ")}</ItemDescription>
                       </ItemContent>
                     </Item>
-                    {canEdit && ref && (
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("relation.remove")}
+                    {canEdit && ref && edit && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={<Button variant="ghost" size="icon-sm" aria-label={`${t("common.more")}: ${relative.name}`} />}
+                        >
+                          <EllipsisIcon />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-44">
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem onClick={() => onEditLink(edit)}>
+                              <PencilIcon />
+                              {t("relation.edit")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              variant="destructive"
                               onClick={() => {
                                 setRemoving({ ref, name: relative.name })
                                 setRemoveOpen(true)
                               }}
-                            />
-                          }
-                        >
-                          <XIcon />
-                        </TooltipTrigger>
-                        <TooltipContent>{t("relation.remove")}</TooltipContent>
-                      </Tooltip>
+                            >
+                              <Link2OffIcon />
+                              {t("relation.remove")}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </div>
                 )
