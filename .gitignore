@@ -1,0 +1,27 @@
+node_modules
+.output
+.nitro
+.tanstack
+.vite
+dist
+data
+coverage
+*.log
+.env
+.env.*
+# Keys and local secrets.
+*.pem
+*.key
+*.p12
+.claude/settings.local.json
+# Local databases.
+*.db
+*.db-*
+*.sqlite
+.DS_Store
+.idea
+.next
+.source
+apps/site/out
+next-env.d.ts
+*.tsbuildinfo
