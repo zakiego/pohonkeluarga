@@ -12,12 +12,21 @@ export function parsePartialDate(value: string | null | undefined): PartialDate 
   const year = Number(match[1])
   const month = match[2] ? Number(match[2]) : undefined
   const day = match[3] ? Number(match[3]) : undefined
+  // There is no year 0 (1 BC is followed by AD 1).
+  if (year < 1) return null
   if (month !== undefined && (month < 1 || month > 12)) return null
   if (day !== undefined) {
-    const daysInMonth = new Date(Date.UTC(year, month!, 0)).getUTCDate()
+    const daysInMonth = utcDate(year, month!, 0).getUTCDate()
     if (day < 1 || day > daysInMonth) return null
   }
   return { year, month, day }
+}
+
+// Date.UTC reads years 0 to 99 as 1900 to 1999, so the year is set apart.
+function utcDate(year: number, monthIndex: number, day: number): Date {
+  const date = new Date(Date.UTC(2000, monthIndex, day))
+  date.setUTCFullYear(year, monthIndex, day)
+  return date
 }
 
 export function isPartialDate(value: string): boolean {
@@ -27,7 +36,7 @@ export function isPartialDate(value: string): boolean {
 export function formatPartialDate(value: string | null | undefined, locale: string): string | null {
   const date = parsePartialDate(value)
   if (!date) return null
-  const utc = new Date(Date.UTC(date.year, (date.month ?? 1) - 1, date.day ?? 1))
+  const utc = utcDate(date.year, (date.month ?? 1) - 1, date.day ?? 1)
   const options: Intl.DateTimeFormatOptions = { year: "numeric", timeZone: "UTC" }
   if (date.month) options.month = "short"
   if (date.day) options.day = "numeric"

@@ -22,10 +22,12 @@ type View = { x: number; y: number; scale: number }
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 1.6
-// How much speed a fling keeps each millisecond. 0.995 coasts a fast flick
-// about 400px, close to a phone's own scroll.
-const FRICTION = 0.995
+// How much speed a fling keeps each millisecond. 0.996 coasts a fast flick
+// (2px per ms) about 500px, a little short of iOS scrolling (0.998).
+const FRICTION = 0.996
 const MAX_SPEED = 4
+// How far a finger can wobble on a tap before the press becomes a drag.
+const TAP_SLOP = 5
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
 const clampSpeed = (v: number) => Math.max(-MAX_SPEED, Math.min(MAX_SPEED, v))
@@ -103,26 +105,54 @@ export function layoutTree(family: Family, rootId: string) {
       xs.set(id, x)
       placed.push({ id, x, y, depth })
     })
+    // How many cards apart two people sit: 1 means side by side.
+    const apart = (other: string) => Math.abs(order.indexOf(other) - order.indexOf(unit.id))
     for (const partner of unit.partners) {
       const a = xs.get(unit.id)!
       const b = xs.get(partner)!
-      const [l, r] = a < b ? [a + CARD_W, b] : [b + CARD_W, a]
       const link = (family.index.partnersOf.get(unit.id) ?? []).find(
         (p) => p.personAId === partner || p.personBId === partner,
       )
-      lines.push({ d: `M${l} ${y + CARD_H / 2}H${r}`, kind: "partner" })
-      knots.push({ x: (l + r) / 2, y: y + CARD_H / 2, ended: link?.endReason === "divorced" })
+      const ended = link?.endReason === "divorced"
+      if (apart(partner) === 1) {
+        const [l, r] = a < b ? [a + CARD_W, b] : [b + CARD_W, a]
+        lines.push({ d: `M${l} ${y + CARD_H / 2}H${r}`, kind: "partner" })
+        knots.push({ x: (l + r) / 2, y: y + CARD_H / 2, ended })
+      } else {
+        // A third or fourth partner sits past another card. A straight line
+        // would put the heart between two people who aren't partners, so the
+        // link arcs over the cards in between, higher the further it reaches.
+        const [from, to] = a < b ? [a + CARD_W * 0.75, b + CARD_W * 0.25] : [a + CARD_W * 0.25, b + CARD_W * 0.75]
+        const lift = 16 + 10 * (apart(partner) - 2)
+        const control = y - lift / 0.75
+        lines.push({ d: `M${from} ${y}C${from} ${control},${to} ${control},${to} ${y}`, kind: "partner" })
+        knots.push({ x: (from + to) / 2, y: y - lift, ended })
+      }
     }
     const childWidth =
       unit.children.reduce((s, c) => s + c.unit.width, 0) + Math.max(0, unit.children.length - 1) * SIBLING_GAP
     let cursor = left + (unit.width - childWidth) / 2
     const childY = y + CARD_H + ROW_GAP
     for (const { unit: child, coParent } of unit.children) {
-      const childX = cursor + child.width / 2
+      // A child with one partner takes the line at the couple's middle. With
+      // two or more, the middle is another card or an arc, so the line lands
+      // on the child's own card, which sits second in their row.
+      const childSelf = CARD_W * (1 + child.partners.length) + PARTNER_GAP * child.partners.length
+      const childX =
+        child.partners.length >= 2
+          ? cursor + (child.width - childSelf) / 2 + CARD_W + PARTNER_GAP + CARD_W / 2
+          : cursor + child.width / 2
       const own = xs.get(unit.id)!
-      const origin = coParent
-        ? { x: (Math.min(own, xs.get(coParent)!) + Math.max(own, xs.get(coParent)!) + CARD_W) / 2, y: y + CARD_H / 2 + 10 }
-        : { x: own + CARD_W / 2, y: y + CARD_H }
+      const co = coParent ? xs.get(coParent)! : null
+      // Children of side-by-side partners hang from the gap between them.
+      // Children of a partner further along hang from that partner's card,
+      // so the line never comes out from under someone else.
+      const origin =
+        co === null
+          ? { x: own + CARD_W / 2, y: y + CARD_H }
+          : apart(coParent!) === 1
+            ? { x: (Math.min(own, co) + Math.max(own, co) + CARD_W) / 2, y: y + CARD_H / 2 + 10 }
+            : { x: co + CARD_W / 2, y: y + CARD_H }
       const kind = (family.index.parentsOf.get(child.id) ?? []).find((l) => l.parentId === unit.id)?.kind ?? "biological"
       lines.push({ d: curve(origin.x, origin.y, childX, childY), kind })
       place(child, cursor, depth + 1)
@@ -162,6 +192,7 @@ export function TreeCanvas({
   const motion = useRef(0)
   const glideTarget = useRef<View | null>(null)
   const settle = useRef<number | undefined>(undefined)
+  const rasterScale = useRef(1)
   const cell = useRef(0)
   const box = useRef<DOMRect | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -177,14 +208,20 @@ export function TreeCanvas({
     const content = layer.current
     const grid = dots.current
     if (!content || !grid) return
-    // will-change only while moving: it keeps a pinch smooth, and dropping it
-    // after lets the browser redraw the text sharp at the new scale.
-    content.style.willChange = "transform"
-    window.clearTimeout(settle.current)
-    settle.current = window.setTimeout(() => {
-      if (layer.current) layer.current.style.willChange = "auto"
-    }, 180)
     content.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    if (scale !== rasterScale.current) {
+      // will-change keeps a zoom from redrawing the tree every frame. Once the
+      // scale settles, dropping it for one frame redraws the text sharp. A pan
+      // never gets here, so dragging never redraws the tree.
+      window.clearTimeout(settle.current)
+      settle.current = window.setTimeout(() => {
+        const el = layer.current
+        if (!el) return
+        rasterScale.current = view.current.scale
+        el.style.willChange = "auto"
+        requestAnimationFrame(() => (el.style.willChange = ""))
+      }, 200)
+    }
     // The dot grid is one tile bigger than the view on every side and slides
     // by less than a tile, so panning never repaints it.
     const size = 22 * scale
@@ -383,6 +420,14 @@ export function TreeCanvas({
   function onPointerMove(event: ReactPointerEvent) {
     const last = pointers.current.get(event.pointerId)
     if (!last) return
+    if (pointers.current.size === 1 && !gesture.current.moved) {
+      // The slop counts from where the finger went down, not from the last
+      // event, so a slow drag still starts. The finger hasn't moved as far as
+      // a tap might wobble yet, so the card under it can still be pressed.
+      if (Math.hypot(event.clientX - last.x, event.clientY - last.y) < TAP_SLOP) return
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+      gesture.current.moved = true
+    }
     const dx = event.clientX - last.x
     const dy = event.clientY - last.y
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -404,9 +449,6 @@ export function TreeCanvas({
       samples.current = []
       return
     }
-    if (!gesture.current.moved && Math.hypot(dx, dy) < 3) return
-    if (!gesture.current.moved) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    gesture.current.moved = true
     const now = performance.now()
     samples.current.push({ t: now, x: event.clientX, y: event.clientY })
     while (samples.current.length > 2 && now - samples.current[0]!.t > 100) samples.current.shift()
@@ -464,7 +506,7 @@ export function TreeCanvas({
         {/* Transforms are set by paint(), never by render, so a re-render
             can't reset the view. */}
         <div ref={dots} aria-hidden className="tree-dots pointer-events-none absolute will-change-transform" />
-        <div ref={layer} className="absolute top-0 left-0 origin-top-left [backface-visibility:hidden]" style={{ width, height }}>
+        <div ref={layer} className="absolute top-0 left-0 origin-top-left will-change-transform [backface-visibility:hidden]" style={{ width, height }}>
           {Array.from({ length: depths }, (_, depth) => (
             <span
               key={depth}
@@ -501,6 +543,7 @@ export function TreeCanvas({
                 onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onSelect(id)}
                 // Only keyboard focus moves the view; a press already sees the card.
                 onFocus={(event) => event.currentTarget.matches(":focus-visible") && revealCard(id)}
+                title={person.name}
                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
                 className={cn(
                   "absolute flex items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

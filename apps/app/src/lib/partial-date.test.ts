@@ -29,6 +29,13 @@ describe("partial dates", () => {
     expect(formatPartialDate("1950-08-17", "id")).toBe("17 Agu 1950")
   })
 
+  it("keeps years below 100 as written", () => {
+    expect(formatPartialDate("0050", "en")).toBe("50")
+    expect(isPartialDate("0004-02-29")).toBe(true)
+    expect(isPartialDate("0001-02-29")).toBe(false)
+    expect(isPartialDate("0000")).toBe(false)
+  })
+
   it("counts whole years only when the months are known", () => {
     expect(yearsBetween("1950-08-17", "2026-08-16")).toBe(75)
     expect(yearsBetween("1950-08-17", "2026-08-17")).toBe(76)

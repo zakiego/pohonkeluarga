@@ -16,10 +16,23 @@ export type PersonView = {
   photoKey: string | null
 }
 
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+const firstGrapheme = (word: string) => segmenter.segment(word)[Symbol.iterator]().next().value?.segment ?? ""
+
+// Two letters from the first and last word of the name itself. Degrees after
+// a comma ("…, S.H., M.Kn.") and leading titles ending in a period ("Prof.",
+// "Dr.", "H.") are skipped, and so are words with no letter, like an emoji.
+// A trailing short form stays: "Budi S." is "BS". Letters are whole
+// graphemes, so "Ñ" or "林" stay intact.
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  const first = parts[0]?.[0] ?? ""
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : ""
+  const words = (name.split(",")[0] ?? "").trim().split(/\s+/).filter((word) => /\p{L}/u.test(word))
+  let start = 0
+  while (start < words.length - 1 && words[start]!.endsWith(".")) start++
+  const parts = words.slice(start)
+  if (parts.length === 0) return firstGrapheme(name.trim().replace(/^[^\p{L}\p{Extended_Pictographic}]+/u, ""))
+  const letter = (word: string) => firstGrapheme(word.replace(/^[^\p{L}]+/u, ""))
+  const first = letter(parts[0]!)
+  const last = parts.length > 1 ? letter(parts[parts.length - 1]!) : ""
   return (first + last).toUpperCase()
 }
 

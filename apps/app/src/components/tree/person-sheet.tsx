@@ -143,7 +143,7 @@ function PersonDetails({
   const died = formatPartialDate(person.deathDate, locale)
   const facts = [
     born || person.birthPlace ? `${t("person.birth")} ${[born, person.birthPlace].filter(Boolean).join(", ")}` : null,
-    person.deceased ? `${t("person.death")} ${[died ?? "?", person.deathPlace].filter(Boolean).join(", ")}` : null,
+    person.deceased ? `${t("person.death")} ${[died, person.deathPlace].filter(Boolean).join(", ") || "?"}` : null,
   ].filter((fact): fact is string => Boolean(fact))
 
   const action = (icon: ReactNode, label: string, onClick: () => void) => (
@@ -156,7 +156,7 @@ function PersonDetails({
   return (
     <>
       {(facts.length > 0 || person.notes) && (
-        <div className="flex flex-col gap-1 px-4 pb-3 text-sm text-muted-foreground">
+        <div className="flex flex-col gap-1 px-4 pb-3 text-sm wrap-anywhere text-muted-foreground">
           {facts.map((fact) => (
             <p key={fact}>{fact}</p>
           ))}
