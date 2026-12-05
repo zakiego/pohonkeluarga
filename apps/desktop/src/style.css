@@ -1,4 +1,0 @@
-/* The web app's tokens, fonts and base styles, so the sign-in screen matches it.
-   That file scans only apps/app/src for classes; this screen's are here. */
-@import "../../app/src/styles.css";
-@source ".";

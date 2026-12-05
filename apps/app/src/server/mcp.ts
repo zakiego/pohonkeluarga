@@ -14,6 +14,7 @@ import { getDb } from "./db/client"
 import { person, tree, treeMember } from "./db/schema"
 import { newId } from "./ids"
 import * as people from "./people"
+import { treeView } from "./tree-view"
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -168,6 +169,22 @@ const tools: Tool[] = [
     run: async (user, args: { tree_id: string }) => {
       const { data } = await loadTree(user, args.tree_id, "viewer")
       return data
+    },
+  },
+  {
+    name: "get_tree_view",
+    description:
+      "Lay a tree out the way the app's canvas draws it, around a focus person: card positions, line paths (SVG path data) and kinship labels from the focus. For clients that draw the tree themselves, like the desktop app; get_tree is simpler for reading.",
+    input: z.object({
+      tree_id: id,
+      focus_person_id: id.optional().describe("Who the tree centers on. Defaults to the tree's start person"),
+      branch: z.string().optional().describe('"both" for the father\'s and mother\'s sides together, or the top person of one branch'),
+      former_partners: z.boolean().optional().describe("Draw divorced partners beside the person. Defaults to true"),
+    }),
+    readOnly: true,
+    run: async (user, args: { tree_id: string; focus_person_id?: string; branch?: string; former_partners?: boolean }) => {
+      const { data } = await loadTree(user, args.tree_id, "viewer")
+      return treeView(data, { focusId: args.focus_person_id, branch: args.branch, formerPartners: args.former_partners })
     },
   },
   {
