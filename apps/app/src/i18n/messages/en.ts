@@ -141,6 +141,8 @@ export const en: Messages = {
     branch: "Side of the family",
     sideOf: "{relation}'s side",
     ownBranch: "Own family",
+    bothSides: "Both sides",
+    bothSidesHint: "Father's and mother's side together",
     view: "View",
     viewChanged: "View changed",
     reset: "Reset",

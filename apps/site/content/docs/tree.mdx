@@ -3,7 +3,7 @@ title: The tree
 description: How the canvas lays out a family, and how to add and link people.
 ---
 
-The tree page draws one branch of the family at a time: an ancestor of the person in the center, and everyone who descends from them.
+The tree page draws a branch of the family: an ancestor of the person in the center, and everyone who descends from them. When both parents have parents of their own in the tree, it draws the father's branch and the mother's side by side instead.
 
 - Generations run top to bottom, labeled Generasi 1, 2, 3 on the left.
 - Partners sit side by side, joined by a short line with a heart. A faded heart means the marriage ended in divorce.
@@ -21,6 +21,16 @@ Everyone belongs to more than one branch: their father's family, their mother's,
 - A branch that holds nobody new is left out. When a father has no parents in the tree, his branch is just his own family, so the mother's side opens by default.
 - When one parent has two lines going up (a grandfather's and a grandmother's family), each line is its own entry, named after the person at the top.
 - The choice stays in the page address, so a reload or a shared link opens the same side.
+
+## Both sides at once
+
+**Kedua pihak** (both sides) draws the father's family on the left and the mother's on the right, joined at the parents' marriage. The person in the center and their brothers and sisters hang from the parents once, under both lines, and each side keeps its own uncles, aunts and cousins.
+
+- It's the first choice in **Pihak keluarga**, and the tree opens on it when it's there. The person in the center belongs to both sides as much as either one, so neither side gets picked for them.
+- It only shows up when both parents have parents of their own in the tree. A step parent doesn't count as a side. With one parent recorded, or a parent with no parents, the single branch already shows everyone.
+- Someone in both families, like an uncle on the father's side who married an aunt on the mother's, is drawn once, on the father's side.
+- When the parents are related through the mother's line (cousins who married), the two sides can't be pulled apart, so the choice doesn't show up and the single branches stay.
+- The view settings below apply to it too. **Ke atas** set to 1 starts at the parents, which leaves no line to put side by side, so the tree goes back to one branch.
 
 ## View settings
 

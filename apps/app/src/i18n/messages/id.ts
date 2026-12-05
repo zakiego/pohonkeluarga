@@ -142,6 +142,8 @@ export const id = {
     branch: "Pihak keluarga",
     sideOf: "Pihak {relation}",
     ownBranch: "Keluarga sendiri",
+    bothSides: "Kedua pihak",
+    bothSidesHint: "Pihak Ayah dan Ibu sekaligus",
     view: "Tampilan",
     viewChanged: "Tampilan diubah",
     reset: "Atur ulang",
