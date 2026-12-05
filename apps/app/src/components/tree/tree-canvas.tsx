@@ -26,6 +26,8 @@ const MAX_SCALE = 1.6
 // about 400px, close to a phone's own scroll.
 const FRICTION = 0.995
 const MAX_SPEED = 4
+// How far a finger can wobble on a tap before the press becomes a drag.
+const TAP_SLOP = 5
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
 const clampSpeed = (v: number) => Math.max(-MAX_SPEED, Math.min(MAX_SPEED, v))
@@ -383,6 +385,14 @@ export function TreeCanvas({
   function onPointerMove(event: ReactPointerEvent) {
     const last = pointers.current.get(event.pointerId)
     if (!last) return
+    if (pointers.current.size === 1 && !gesture.current.moved) {
+      // The slop counts from where the finger went down, not from the last
+      // event, so a slow drag still starts. The finger hasn't moved as far as
+      // a tap might wobble yet, so the card under it can still be pressed.
+      if (Math.hypot(event.clientX - last.x, event.clientY - last.y) < TAP_SLOP) return
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+      gesture.current.moved = true
+    }
     const dx = event.clientX - last.x
     const dy = event.clientY - last.y
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -404,9 +414,6 @@ export function TreeCanvas({
       samples.current = []
       return
     }
-    if (!gesture.current.moved && Math.hypot(dx, dy) < 3) return
-    if (!gesture.current.moved) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    gesture.current.moved = true
     const now = performance.now()
     samples.current.push({ t: now, x: event.clientX, y: event.clientY })
     while (samples.current.length > 2 && now - samples.current[0]!.t > 100) samples.current.shift()
