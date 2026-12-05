@@ -10,7 +10,9 @@ import { PersonForm, type PersonFormValues } from "@/components/tree/person-form
 import { PersonSheet, type LinkRef } from "@/components/tree/person-sheet"
 import { LinkForm, type LinkTarget } from "@/components/tree/link-form"
 import { RelativeDialog, type RelativeType } from "@/components/tree/relative-dialog"
+import { useBranchItems } from "@/components/tree/branch-items"
 import { TreeCanvas } from "@/components/tree/tree-canvas"
+import { ViewSettings, useTreeView } from "@/components/tree/view-settings"
 import {
   addParentLink,
   addPartnership,
@@ -26,10 +28,15 @@ import {
 import { setRootPerson } from "@/functions/trees"
 import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
+import { branchesAround } from "@/lib/branches"
 import { errorKey } from "@/lib/error-message"
 import type { PersonView } from "@/lib/person"
 
 export const Route = createFileRoute("/app/t/$treeId/")({
+  // The branch the canvas shows, by its top person. Kept in the URL so a
+  // reload or a shared link opens the same side of the family.
+  validateSearch: (search: Record<string, unknown>): { branch?: string } =>
+    typeof search.branch === "string" ? { branch: search.branch } : {},
   loader: ({ params }) => getTreeData({ data: { treeId: params.treeId } }),
   head: ({ loaderData }) => ({ meta: [{ title: loaderData ? `${loaderData.tree.name} · Pohon Keluarga` : "Pohon Keluarga" }] }),
   component: TreePage,
@@ -50,6 +57,8 @@ function TreePage() {
   const { treeId } = Route.useParams()
   const { t } = useT()
   const router = useRouter()
+  const navigate = Route.useNavigate()
+  const search = Route.useSearch()
   const family = useMemo(() => buildFamily(data.people as PersonView[], data.links, data.partnerships), [data])
   const canEdit = data.role !== "viewer"
   const [focusChoice, setFocusChoice] = useState<string | null>(null)
@@ -58,6 +67,17 @@ function TreePage() {
     (data.tree.rootPersonId && family.byId.has(data.tree.rootPersonId) ? data.tree.rootPersonId : null) ??
     family.people[0]?.id ??
     null
+  const [view, setView] = useTreeView()
+  const branches = useMemo(
+    () => (focusId ? branchesAround(family.index, focusId, view.above) : []),
+    [family, focusId, view.above],
+  )
+  // A branch picked for someone else stays when the new focus is in it too,
+  // so moving from a person to their sibling keeps the same side.
+  const rootId = branches.find((b) => b.rootId === search.branch)?.rootId ?? branches[0]?.rootId ?? focusId
+  const branchItems = useBranchItems(family, focusId ?? "", branches)
+  const pickBranch = (branch: string) =>
+    void navigate({ search: (prev) => ({ ...prev, branch }), replace: true, resetScroll: false })
   const [selected, setSelected] = useState<string | null>(null)
   const [editing, setEditing] = useState<PersonView | null>(null)
   const [creating, setCreating] = useState(false)
@@ -99,7 +119,15 @@ function TreePage() {
       </div>
       <div className="relative min-h-[calc(100dvh-6.5rem)] flex-1">
         {focusId ? (
-          <TreeCanvas family={family} focusId={focusId} selectedId={selected} onSelect={setSelected} />
+          <TreeCanvas family={family} focusId={focusId} rootId={rootId!} display={view} selectedId={selected} onSelect={setSelected}>
+            <ViewSettings
+              view={view}
+              onChange={setView}
+              branches={branchItems}
+              branch={rootId!}
+              onBranchChange={pickBranch}
+            />
+          </TreeCanvas>
         ) : (
           <Empty className="absolute inset-0">
             <EmptyHeader>

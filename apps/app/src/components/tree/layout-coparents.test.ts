@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { PersonView } from "@/lib/person"
 import { buildFamily } from "./family"
-import { layoutTree } from "./tree-canvas"
+import { layoutTree } from "./layout"
 
 const person = (id: string, birthDate: string | null = null) =>
   ({ id, name: id, nicknames: [], gender: "unknown", birthDate, birthOrder: null, birthPlace: null, deceased: false, deathDate: null, deathPlace: null, notes: null, photoKey: null }) as PersonView

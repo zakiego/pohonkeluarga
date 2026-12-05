@@ -119,12 +119,15 @@ function classify(path: Step[], person: KinPerson, ctx: Context): Kin {
       return siblingKind(ctx.index, person, focus, ctx.genderOf)
     case "upd":
       return "step_sibling"
+    // A partner's uncle and nephew are called Om and Keponakan too.
     case "uud":
     case "uudp":
+    case "puud":
       return "uncle_aunt"
     case "uuud":
       return "great_uncle_aunt"
     case "udd":
+    case "pudd":
       return "nephew_niece"
     case "uudd":
       return "cousin"
