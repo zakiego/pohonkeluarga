@@ -205,3 +205,22 @@ export const partnership = sqliteTable(
     index("partnership_tree_idx").on(t.treeId),
   ],
 )
+
+// Personal tokens for the MCP server. Only the SHA-256 of a token is stored;
+// the token itself is shown once when it's made.
+export const apiToken = sqliteTable(
+  "api_token",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    // The first characters, so people can tell their tokens apart.
+    prefix: text("prefix").notNull(),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("api_token_user_idx").on(t.userId)],
+)

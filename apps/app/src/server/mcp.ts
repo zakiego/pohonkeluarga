@@ -1,0 +1,308 @@
+// A Model Context Protocol server over Streamable HTTP, stateless: each POST
+// carries one JSON-RPC message and gets one JSON answer. It speaks only the
+// parts of the protocol an agent needs for tools (initialize, ping,
+// tools/list, tools/call), with no SDK dependency.
+import { count, eq, inArray, sql } from "drizzle-orm"
+import { z } from "zod"
+import { translate } from "@/i18n/format"
+import { childIds, indexFamily, parentIds, partnerIds, siblingIds } from "@/lib/family"
+import { kinshipFrom, kinshipKey } from "@/lib/kinship"
+import { AppError, treeAccessFor } from "./access"
+import type { SessionUser } from "./auth"
+import { getDb } from "./db/client"
+import { person, tree, treeMember } from "./db/schema"
+import { newId } from "./ids"
+import * as people from "./people"
+
+export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+
+type Tool = {
+  name: string
+  description: string
+  input: z.ZodType
+  readOnly: boolean
+  run: (user: SessionUser, args: never) => Promise<unknown>
+}
+
+const id = z.string().min(1)
+const optionalDate = z.string().optional().describe('A partial date: "1950", "1950-08" or "1950-08-17"')
+
+function kinLabels(kind: Parameters<typeof kinshipKey>[0], gender: string) {
+  const key = kinshipKey(kind, gender)
+  return { en: translate("en", key), id: translate("id", key) }
+}
+
+async function loadTree(user: SessionUser, treeId: string, min: "viewer" | "editor") {
+  const access = await treeAccessFor(user, treeId, min)
+  const data = await people.readTree(access, treeId)
+  return { access, data, index: indexFamily(data.links, data.partnerships) }
+}
+
+const personPatch = z.object({
+  name: z.string().optional(),
+  nickname: z.string().nullable().optional(),
+  gender: z.enum(["male", "female", "unknown"]).optional(),
+  birth_date: optionalDate,
+  birth_place: z.string().nullable().optional(),
+  deceased: z.boolean().optional(),
+  death_date: optionalDate,
+  death_place: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+})
+
+type Patch = z.infer<typeof personPatch>
+
+function toFields(patch: Patch, base?: people.PersonFields) {
+  return people.personFields.parse({
+    name: patch.name ?? base?.name,
+    nickname: patch.nickname !== undefined ? patch.nickname : base?.nickname,
+    gender: patch.gender ?? base?.gender ?? "unknown",
+    birthDate: patch.birth_date !== undefined ? patch.birth_date : base?.birthDate,
+    birthPlace: patch.birth_place !== undefined ? patch.birth_place : base?.birthPlace,
+    deceased: patch.deceased ?? base?.deceased ?? false,
+    deathDate: patch.death_date !== undefined ? patch.death_date : base?.deathDate,
+    deathPlace: patch.death_place !== undefined ? patch.death_place : base?.deathPlace,
+    notes: patch.notes !== undefined ? patch.notes : base?.notes,
+  })
+}
+
+const tools: Tool[] = [
+  {
+    name: "list_trees",
+    description: "List the family trees you can see, with your role and how many people each has.",
+    input: z.object({}),
+    readOnly: true,
+    run: async (user) => {
+      const db = await getDb()
+      const rows = await db
+        .select({ id: tree.id, name: tree.name, role: treeMember.role, root_person_id: tree.rootPersonId })
+        .from(treeMember)
+        .innerJoin(tree, eq(tree.id, treeMember.treeId))
+        .where(eq(treeMember.userId, user.id))
+      if (rows.length === 0) return { trees: [] }
+      const counts = await db
+        .select({ treeId: person.treeId, n: count() })
+        .from(person)
+        .where(
+          inArray(
+            person.treeId,
+            rows.map((r) => r.id),
+          ),
+        )
+        .groupBy(person.treeId)
+      const byTree = new Map(counts.map((c) => [c.treeId, c.n]))
+      return { trees: rows.map((r) => ({ ...r, people: byTree.get(r.id) ?? 0 })) }
+    },
+  },
+  {
+    name: "create_tree",
+    description: "Create a new family tree. You become its owner.",
+    input: z.object({ name: z.string().trim().min(1).max(80) }),
+    readOnly: false,
+    run: async (user, args: { name: string }) => {
+      const db = await getDb()
+      const treeId = newId()
+      await db.batch([
+        db.insert(tree).values({ id: treeId, name: args.name, createdBy: user.id }),
+        db.insert(treeMember).values({ treeId, userId: user.id, role: "owner" }),
+      ])
+      return { id: treeId }
+    },
+  },
+  {
+    name: "find_people",
+    description: "Search people by name or nickname across your trees, or in one tree.",
+    input: z.object({ query: z.string().min(1), tree_id: id.optional() }),
+    readOnly: true,
+    run: async (user, args: { query: string; tree_id?: string }) => {
+      const db = await getDb()
+      const memberships = await db.query.treeMember.findMany({ where: eq(treeMember.userId, user.id) })
+      const treeIds = memberships.map((m) => m.treeId).filter((t) => !args.tree_id || t === args.tree_id)
+      if (treeIds.length === 0) return { people: [] }
+      const q = `%${args.query.toLowerCase()}%`
+      const rows = await db
+        .select({ id: person.id, tree_id: person.treeId, name: person.name, nickname: person.nickname, birth_date: person.birthDate })
+        .from(person)
+        .where(
+          sql`${inArray(person.treeId, treeIds)} and (lower(${person.name}) like ${q} or lower(coalesce(${person.nickname}, '')) like ${q})`,
+        )
+        .limit(50)
+      return { people: rows }
+    },
+  },
+  {
+    name: "get_tree",
+    description: "Read a whole tree: every person, parent-child link and partnership.",
+    input: z.object({ tree_id: id }),
+    readOnly: true,
+    run: async (user, args: { tree_id: string }) => {
+      const { data } = await loadTree(user, args.tree_id, "viewer")
+      return data
+    },
+  },
+  {
+    name: "get_person",
+    description:
+      "Read one person with their parents, partners, children and siblings. Each relative carries how they're related to this person, in English and Indonesian.",
+    input: z.object({ tree_id: id, person_id: id }),
+    readOnly: true,
+    run: async (user, args: { tree_id: string; person_id: string }) => {
+      const { data, index } = await loadTree(user, args.tree_id, "viewer")
+      const me = data.people.find((p) => p.id === args.person_id)
+      if (!me) throw new AppError("not_found")
+      const kin = kinshipFrom(index, data.people, me.id)
+      const byId = new Map(data.people.map((p) => [p.id, p]))
+      const relatives = (ids: string[]) =>
+        ids.flatMap((rid) => {
+          const p = byId.get(rid)
+          const k = kin.get(rid)
+          return p && k ? [{ id: p.id, name: p.name, relation: kinLabels(k, p.gender) }] : []
+        })
+      return {
+        person: me,
+        parents: relatives(parentIds(index, me.id)),
+        partners: relatives(partnerIds(index, me.id)),
+        children: relatives(childIds(index, me.id)),
+        siblings: relatives(siblingIds(index, me.id)),
+      }
+    },
+  },
+  {
+    name: "relationship_between",
+    description:
+      "How one person is related to another, the way an Indonesian family names it (Kakek, Sepupu, Besan), with the English word.",
+    input: z.object({ tree_id: id, from_person_id: id, to_person_id: id }),
+    readOnly: true,
+    run: async (user, args: { tree_id: string; from_person_id: string; to_person_id: string }) => {
+      const { data, index } = await loadTree(user, args.tree_id, "viewer")
+      const to = data.people.find((p) => p.id === args.to_person_id)
+      if (!to || !data.people.some((p) => p.id === args.from_person_id)) throw new AppError("not_found")
+      const k = kinshipFrom(index, data.people, args.from_person_id).get(to.id)
+      return k ? { kind: k, relation: kinLabels(k, to.gender) } : { kind: null, relation: null, note: "not connected" }
+    },
+  },
+  {
+    name: "add_person",
+    description:
+      "Add a person to a tree. Pass relation to link them at once, e.g. {type: 'child', person_id} makes the new person a child of person_id. Needs editor access.",
+    input: personPatch.extend({
+      tree_id: id,
+      name: z.string().min(1),
+      relation: z.object({ type: z.enum(["parent", "child", "partner"]), person_id: id }).optional(),
+    }),
+    readOnly: false,
+    run: async (user, args: Patch & { tree_id: string; name: string; relation?: { type: "parent" | "child" | "partner"; person_id: string } }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const relation = args.relation && { type: args.relation.type, personId: args.relation.person_id }
+      return people.createPerson(access, args.tree_id, toFields(args), relation)
+    },
+  },
+  {
+    name: "update_person",
+    description: "Change a person's details. Only the fields you pass change. Needs editor access.",
+    input: personPatch.extend({ tree_id: id, person_id: id }),
+    readOnly: false,
+    run: async (user, args: Patch & { tree_id: string; person_id: string }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const current = await people.requirePerson(access, args.tree_id, args.person_id)
+      await people.updatePerson(access, args.tree_id, args.person_id, toFields(args, current as people.PersonFields))
+      return { ok: true }
+    },
+  },
+  {
+    name: "link_parent",
+    description: "Record that one person is a parent of another. Needs editor access.",
+    input: z.object({ tree_id: id, parent_id: id, child_id: id, kind: z.enum(["biological", "adopted", "step"]).optional() }),
+    readOnly: false,
+    run: async (user, args: { tree_id: string; parent_id: string; child_id: string; kind?: "biological" | "adopted" | "step" }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      await people.addParentLink(access, args.tree_id, args.parent_id, args.child_id, args.kind ?? "biological")
+      return { ok: true }
+    },
+  },
+  {
+    name: "link_partners",
+    description: "Record that two people are or were partners (married). Needs editor access.",
+    input: z.object({
+      tree_id: id,
+      person_id: id,
+      partner_id: id,
+      start_date: optionalDate,
+      end_date: optionalDate,
+      end_reason: z.enum(["divorced", "widowed"]).optional(),
+    }),
+    readOnly: false,
+    run: async (
+      user,
+      args: { tree_id: string; person_id: string; partner_id: string; start_date?: string; end_date?: string; end_reason?: "divorced" | "widowed" },
+    ) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const fields = people.partnershipFields.parse({ startDate: args.start_date, endDate: args.end_date, endReason: args.end_reason })
+      await people.addPartnership(access, args.tree_id, args.person_id, args.partner_id, fields)
+      return { ok: true }
+    },
+  },
+]
+
+type JsonRpcRequest = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
+
+function result(id: JsonRpcRequest["id"], value: unknown) {
+  return { jsonrpc: "2.0", id: id ?? null, result: value }
+}
+
+function rpcError(id: JsonRpcRequest["id"], code: number, message: string) {
+  return { jsonrpc: "2.0", id: id ?? null, error: { code, message } }
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof AppError) return error.message === error.code ? error.code : `${error.code}: ${error.message}`
+  if (error instanceof z.ZodError) return `invalid arguments: ${error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`
+  return "internal error"
+}
+
+export async function handleMcpMessage(user: SessionUser, message: JsonRpcRequest): Promise<object | null> {
+  if (message.id === undefined) return null // a notification needs no answer
+  switch (message.method) {
+    case "initialize": {
+      const asked = String(message.params?.protocolVersion ?? "")
+      return result(message.id, {
+        protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "pohonkeluarga", version: "0.0.0" },
+        instructions:
+          "Pohon Keluarga holds family trees. Start with list_trees, then find_people or get_tree. Person ids and tree ids come from those calls; never guess them. Dates are partial: a year, year-month or full date.",
+      })
+    }
+    case "ping":
+      return result(message.id, {})
+    case "tools/list":
+      return result(message.id, {
+        tools: tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: z.toJSONSchema(t.input, { io: "input" }),
+          annotations: { readOnlyHint: t.readOnly, destructiveHint: false },
+        })),
+      })
+    case "tools/call": {
+      const name = String(message.params?.name ?? "")
+      const tool = tools.find((t) => t.name === name)
+      if (!tool) return rpcError(message.id, -32602, `unknown tool: ${name}`)
+      try {
+        const args = tool.input.parse(message.params?.arguments ?? {})
+        const value = await tool.run(user, args as never)
+        return result(message.id, {
+          content: [{ type: "text", text: JSON.stringify(value) }],
+          structuredContent: value,
+        })
+      } catch (error) {
+        if (!(error instanceof AppError) && !(error instanceof z.ZodError)) console.error("mcp tool failed", name, error)
+        return result(message.id, { content: [{ type: "text", text: errorText(error) }], isError: true })
+      }
+    }
+    default:
+      return rpcError(message.id, -32601, `method not found: ${message.method}`)
+  }
+}
+
+export const toolNames = tools.map((t) => t.name)
