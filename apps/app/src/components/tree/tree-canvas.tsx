@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 import { HeartIcon, MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react"
 import { PersonAvatar } from "@/components/person-avatar"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,22 @@ const PARTNER_GAP = 40
 const SIBLING_GAP = 24
 const ROW_GAP = 88
 const LABEL_GUTTER = 120
+
+type View = { x: number; y: number; scale: number }
+
+const MIN_SCALE = 0.25
+const MAX_SCALE = 1.6
+// How much speed a fling keeps each millisecond. 0.995 coasts a fast flick
+// about 400px, close to a phone's own scroll.
+const FRICTION = 0.995
+const MAX_SPEED = 4
+
+const mod = (n: number, m: number) => ((n % m) + m) % m
+const clampSpeed = (v: number) => Math.max(-MAX_SPEED, Math.min(MAX_SPEED, v))
+// The curve of cubic-bezier(0.77, 0, 0.175, 1), close enough for a 320ms glide.
+const easeInOut = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2)
+const reducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 type Placed = { id: string; x: number; y: number; depth: number }
 type Line = { d: string; kind: string }
@@ -136,68 +152,160 @@ export function TreeCanvas({
   const rootId = useMemo(() => topAncestor(family, focusId), [family, focusId])
   const { placed, lines, knots, depths, width, height } = useMemo(() => layoutTree(family, rootId), [family, rootId])
   const viewport = useRef<HTMLDivElement>(null)
-  const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
+  const layer = useRef<HTMLDivElement>(null)
+  const dots = useRef<HTMLDivElement>(null)
+  // The view lives in a ref and is written straight to the DOM once a frame,
+  // so a drag or a pinch never re-renders the tree. Only the transform
+  // changes, which the GPU moves without repainting the cards.
+  const view = useRef<View>({ x: 0, y: 0, scale: 1 })
+  const frame = useRef(0)
+  const motion = useRef(0)
+  const glideTarget = useRef<View | null>(null)
+  const settle = useRef<number | undefined>(undefined)
+  const cell = useRef(0)
+  const box = useRef<DOMRect | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
-  const gesture = useRef<{ moved: boolean; pinch: number | null }>({ moved: false, pinch: null })
+  const gesture = useRef<{ moved: boolean; pinch: { distance: number; mid: { x: number; y: number } } | null }>({
+    moved: false,
+    pinch: null,
+  })
+  const samples = useRef<{ t: number; x: number; y: number }[]>([])
+
+  function paint() {
+    frame.current = 0
+    const { x, y, scale } = view.current
+    const content = layer.current
+    const grid = dots.current
+    if (!content || !grid) return
+    // will-change only while moving: it keeps a pinch smooth, and dropping it
+    // after lets the browser redraw the text sharp at the new scale.
+    content.style.willChange = "transform"
+    window.clearTimeout(settle.current)
+    settle.current = window.setTimeout(() => {
+      if (layer.current) layer.current.style.willChange = "auto"
+    }, 180)
+    content.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    // The dot grid is one tile bigger than the view on every side and slides
+    // by less than a tile, so panning never repaints it.
+    const size = 22 * scale
+    if (size !== cell.current) {
+      cell.current = size
+      grid.style.backgroundSize = `${size}px ${size}px`
+      grid.style.inset = `${-size}px`
+    }
+    grid.style.transform = `translate3d(${mod(x, size)}px, ${mod(y, size)}px, 0)`
+  }
+
+  function requestPaint() {
+    if (!frame.current) frame.current = requestAnimationFrame(paint)
+  }
+
+  function setView(next: View) {
+    view.current = next
+    requestPaint()
+  }
+
+  function stopMotion() {
+    cancelAnimationFrame(motion.current)
+    motion.current = 0
+    glideTarget.current = null
+  }
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current)
+      cancelAnimationFrame(motion.current)
+      window.clearTimeout(settle.current)
+    },
+    [],
+  )
+
   // Jumps the view makes on a button (center, fit, zoom buttons) glide; drags,
   // pinches and the wheel follow the hand directly.
-  const [gliding, setGliding] = useState(false)
-  const glideTimer = useRef<number | undefined>(undefined)
-  const glide = () => {
-    window.clearTimeout(glideTimer.current)
-    setGliding(true)
-    glideTimer.current = window.setTimeout(() => setGliding(false), 320)
+  function glideTo(to: View) {
+    stopMotion()
+    if (reducedMotion()) return setView(to)
+    const from = { ...view.current }
+    const start = performance.now()
+    glideTarget.current = to
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 320)
+      const e = easeInOut(t)
+      view.current = {
+        x: from.x + (to.x - from.x) * e,
+        y: from.y + (to.y - from.y) * e,
+        scale: from.scale + (to.scale - from.scale) * e,
+      }
+      paint()
+      if (t < 1) motion.current = requestAnimationFrame(step)
+      else stopMotion()
+    }
+    motion.current = requestAnimationFrame(step)
   }
-  const stopGlide = () => {
-    window.clearTimeout(glideTimer.current)
-    setGliding(false)
-  }
-  useEffect(() => () => window.clearTimeout(glideTimer.current), [])
 
-  function centerOn(id: string, scale = view.scale, animate = false) {
-    const box = viewport.current?.getBoundingClientRect()
+  // A flick keeps the canvas moving and slows it down the way a phone's own
+  // scrolling does.
+  function fling(vx: number, vy: number) {
+    stopMotion()
+    if (reducedMotion()) return
+    let last = performance.now()
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last)
+      last = now
+      const decay = Math.pow(FRICTION, dt)
+      vx *= decay
+      vy *= decay
+      const v = view.current
+      view.current = { ...v, x: v.x + vx * dt, y: v.y + vy * dt }
+      paint()
+      motion.current = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0
+    }
+    motion.current = requestAnimationFrame(step)
+  }
+
+  function centered(id: string, scale: number): View | null {
+    const rect = viewport.current?.getBoundingClientRect()
     const target = placed.find((p) => p.id === id)
-    if (!box || !target) return
-    if (animate) glide()
-    setView({
+    if (!rect || !target) return null
+    return {
       scale,
-      x: box.width / 2 - (target.x + CARD_W / 2) * scale,
-      y: box.height / 3 - (target.y + CARD_H / 2) * scale,
-    })
+      x: rect.width / 2 - (target.x + CARD_W / 2) * scale,
+      y: rect.height / 3 - (target.y + CARD_H / 2) * scale,
+    }
   }
 
   function fit() {
-    const box = viewport.current?.getBoundingClientRect()
-    if (!box) return
-    const scale = Math.min(1, (box.width - 32) / width, (box.height - 120) / height)
-    glide()
-    setView({ scale, x: (box.width - width * scale) / 2, y: 40 })
+    const rect = viewport.current?.getBoundingClientRect()
+    if (!rect) return
+    const scale = Math.min(1, (rect.width - 32) / width, (rect.height - 120) / height)
+    glideTo({ scale, x: (rect.width - width * scale) / 2, y: 40 })
   }
 
-  function zoomAt(factor: number, px: number, py: number) {
-    setView((v) => {
-      const scale = Math.min(1.6, Math.max(0.25, v.scale * factor))
-      return { scale, x: px - ((px - v.x) * scale) / v.scale, y: py - ((py - v.y) * scale) / v.scale }
-    })
+  function zoomed(v: View, factor: number, px: number, py: number): View {
+    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor))
+    return { scale, x: px - ((px - v.x) * scale) / v.scale, y: py - ((py - v.y) * scale) / v.scale }
   }
 
   function zoom(factor: number) {
-    const box = viewport.current?.getBoundingClientRect()
-    if (!box) return
-    glide()
-    zoomAt(factor, box.width / 2, box.height / 2)
+    const rect = viewport.current?.getBoundingClientRect()
+    if (!rect) return
+    // A second press during a glide zooms from where the first one lands.
+    glideTo(zoomed(glideTarget.current ?? view.current, factor, rect.width / 2, rect.height / 2))
   }
 
   // A focused card that sits outside the view slides into it, so keyboard
   // focus never lands on something hidden.
   function revealCard(id: string) {
-    const box = viewport.current?.getBoundingClientRect()
+    const rect = viewport.current?.getBoundingClientRect()
     const target = placed.find((p) => p.id === id)
-    if (!box || !target) return
-    const left = view.x + target.x * view.scale
-    const top = view.y + target.y * view.scale
-    const inside = left >= 0 && top >= 0 && left + CARD_W * view.scale <= box.width && top + CARD_H * view.scale <= box.height - 64
-    if (!inside) centerOn(id, view.scale, true)
+    if (!rect || !target) return
+    const v = view.current
+    const left = v.x + target.x * v.scale
+    const top = v.y + target.y * v.scale
+    const inside =
+      left >= 0 && top >= 0 && left + CARD_W * v.scale <= rect.width && top + CARD_H * v.scale <= rect.height - 64
+    const next = centered(id, v.scale)
+    if (!inside && next) glideTo(next)
   }
 
   function onKeyDown(event: ReactKeyboardEvent) {
@@ -211,7 +319,9 @@ export function TreeCanvas({
     const move = moves[event.key]
     if (move && event.target === event.currentTarget) {
       event.preventDefault()
-      setView((v) => ({ ...v, x: v.x + move[0], y: v.y + move[1] }))
+      stopMotion()
+      const v = view.current
+      setView({ ...v, x: v.x + move[0], y: v.y + move[1] })
     } else if (event.key === "+" || event.key === "=") {
       event.preventDefault()
       zoom(1.25)
@@ -229,26 +339,35 @@ export function TreeCanvas({
     if (!el) return
     function onWheel(event: WheelEvent) {
       event.preventDefault()
-      stopGlide()
-      const box = el!.getBoundingClientRect()
+      stopMotion()
+      const rect = el!.getBoundingClientRect()
       // Line and page deltas (Firefox mouse wheels) become pixels.
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? box.height : 1
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1
       const dx = event.deltaX * unit
       const dy = event.deltaY * unit
+      const v = view.current
       if (event.ctrlKey || event.metaKey) {
-        zoomAt(Math.exp(-Math.max(-10, Math.min(10, dy)) * 0.01), event.clientX - box.left, event.clientY - box.top)
+        const factor = Math.exp(-Math.max(-10, Math.min(10, dy)) * 0.01)
+        setView(zoomed(v, factor, event.clientX - rect.left, event.clientY - rect.top))
       } else {
-        setView((v) => ({ ...v, x: v.x - dx, y: v.y - dy }))
+        setView({ ...v, x: v.x - dx, y: v.y - dy })
       }
     }
     el.addEventListener("wheel", onWheel, { passive: false })
     return () => el.removeEventListener("wheel", onWheel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Center on the focus before paint, so the canvas never flashes at the origin.
   const firstCenter = useRef(true)
   useLayoutEffect(() => {
-    centerOn(focusId, view.scale, !firstCenter.current)
+    const next = centered(focusId, view.current.scale)
+    if (next) {
+      if (firstCenter.current) {
+        view.current = next
+        paint()
+      } else glideTo(next)
+    }
     firstCenter.current = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId, rootId])
@@ -256,7 +375,9 @@ export function TreeCanvas({
   function onPointerDown(event: ReactPointerEvent) {
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.current.size === 1) gesture.current = { moved: false, pinch: null }
-    stopGlide()
+    box.current = viewport.current!.getBoundingClientRect()
+    samples.current = []
+    stopMotion()
   }
 
   function onPointerMove(event: ReactPointerEvent) {
@@ -266,22 +387,54 @@ export function TreeCanvas({
     const dy = event.clientY - last.y
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.current.size === 2) {
+      // The point between the fingers stays under them, so a pinch pans and
+      // zooms at once, like a map.
       const [a, b] = [...pointers.current.values()]
+      const rect = box.current ?? viewport.current!.getBoundingClientRect()
       const distance = Math.hypot(a!.x - b!.x, a!.y - b!.y)
-      const box = viewport.current!.getBoundingClientRect()
-      if (gesture.current.pinch) zoomAt(distance / gesture.current.pinch, (a!.x + b!.x) / 2 - box.left, (a!.y + b!.y) / 2 - box.top)
-      gesture.current = { moved: true, pinch: distance }
+      const mid = { x: (a!.x + b!.x) / 2 - rect.left, y: (a!.y + b!.y) / 2 - rect.top }
+      const prev = gesture.current.pinch
+      if (prev && prev.distance > 0) {
+        const v = view.current
+        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (v.scale * distance) / prev.distance))
+        const k = scale / v.scale
+        setView({ scale, x: mid.x - (prev.mid.x - v.x) * k, y: mid.y - (prev.mid.y - v.y) * k })
+      }
+      gesture.current = { moved: true, pinch: { distance, mid } }
+      samples.current = []
       return
     }
     if (!gesture.current.moved && Math.hypot(dx, dy) < 3) return
     if (!gesture.current.moved) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     gesture.current.moved = true
-    setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
+    const now = performance.now()
+    samples.current.push({ t: now, x: event.clientX, y: event.clientY })
+    while (samples.current.length > 2 && now - samples.current[0]!.t > 100) samples.current.shift()
+    const v = view.current
+    setView({ ...v, x: v.x + dx, y: v.y + dy })
   }
 
   function onPointerUp(event: ReactPointerEvent) {
     pointers.current.delete(event.pointerId)
     if (pointers.current.size < 2) gesture.current.pinch = null
+    if (pointers.current.size === 1) {
+      // The finger left on the glass carries on panning from where it is.
+      samples.current = []
+      return
+    }
+    if (pointers.current.size > 0 || event.type === "pointercancel") return
+    const list = samples.current
+    samples.current = []
+    const first = list[0]
+    const latest = list[list.length - 1]
+    const now = performance.now()
+    // A finger that stopped before lifting means the person meant to stop.
+    if (!first || !latest || latest === first || now - latest.t > 60) return
+    const dt = latest.t - first.t
+    if (dt <= 0) return
+    const vx = clampSpeed((latest.x - first.x) / dt)
+    const vy = clampSpeed((latest.y - first.y) / dt)
+    if (Math.hypot(vx, vy) > 0.15) fling(vx, vy)
   }
 
   const stroke = (kind: string) =>
@@ -301,25 +454,17 @@ export function TreeCanvas({
         role="application"
         aria-label={t("tree.canvasLabel")}
         tabIndex={0}
-        className={cn(
-          "tree-dots absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing",
-          gliding &&
-            "transition-[background-position,background-size] duration-300 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none",
-        )}
-        style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${22 * view.scale}px ${22 * view.scale}px` }}
+        className="absolute inset-0 cursor-grab touch-none select-none outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
       >
-        <div
-          className={cn(
-            "absolute top-0 left-0 origin-top-left",
-            gliding && "transition-transform duration-300 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none",
-          )}
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, width, height }}
-        >
+        {/* Transforms are set by paint(), never by render, so a re-render
+            can't reset the view. */}
+        <div ref={dots} aria-hidden className="tree-dots pointer-events-none absolute will-change-transform" />
+        <div ref={layer} className="absolute top-0 left-0 origin-top-left [backface-visibility:hidden]" style={{ width, height }}>
           {Array.from({ length: depths }, (_, depth) => (
             <span
               key={depth}
@@ -376,7 +521,7 @@ export function TreeCanvas({
         </div>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card/90 px-3 py-2 text-xs text-muted-foreground shadow-xs ring-1 ring-foreground/10 backdrop-blur">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-xs ring-1 ring-foreground/10">
           <span className="flex items-center gap-1.5">
             <svg width="20" height="4" aria-hidden>
               <path d="M1 2H19" {...stroke("biological")} />
