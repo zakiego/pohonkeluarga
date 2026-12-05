@@ -72,6 +72,25 @@ export const verification = sqliteTable("verification", {
   updatedAt: updatedAt(),
 })
 
+// Better Auth's device authorization plugin: the desktop app signs in by
+// showing a code that the person approves in their browser.
+export const deviceCode = sqliteTable(
+  "device_code",
+  {
+    id: text("id").primaryKey(),
+    deviceCode: text("device_code").notNull(),
+    userCode: text("user_code").notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    status: text("status").notNull(),
+    lastPolledAt: integer("last_polled_at", { mode: "timestamp_ms" }),
+    pollingInterval: integer("polling_interval"),
+    clientId: text("client_id"),
+    scope: text("scope"),
+  },
+  (t) => [uniqueIndex("device_code_device_code_idx").on(t.deviceCode), uniqueIndex("device_code_user_code_idx").on(t.userCode)],
+)
+
 // The family tree.
 
 export const tree = sqliteTable("tree", {
