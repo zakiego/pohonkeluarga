@@ -13,7 +13,7 @@ function person(id: string, name: string, extra: Partial<PersonView> = {}): Pers
   return {
     id,
     name,
-    nickname: null,
+    nicknames: [],
     gender: "unknown",
     birthDate: null,
     birthPlace: null,
@@ -59,14 +59,21 @@ export const worstPeople: PersonView[] = [
   person("w-wife3", "林美玲", { gender: "female", birthDate: "1912" }),
   person("w-wife4", "عائشة بنت محمد", { gender: "female", deceased: true }),
   // Children: a one-letter name, an emoji-first name, a suffix, a 60-char
-  // nickname that replaces the name on the card.
+  // main nickname that replaces the name on the card, plus a long list.
   person("w-c1", "Jo", { gender: "male", birthDate: "1925" }),
   person("w-c2", "🌸 Melati Putri", { gender: "female", birthDate: "1927-04-21" }),
   person("w-c3", "H. Ahmad Dahlan, S.Pd.I.", { gender: "male", birthDate: "1929" }),
   person("w-c4", "Abdul Muthalib", {
     gender: "male",
     birthDate: "1931",
-    nickname: "Kai Haji Muthalib yang punya toko kain di Pasar Sudimampir",
+    nicknames: [
+      "Kai Haji Muthalib yang punya toko kain di Pasar Sudimampir",
+      "Abah Ulih",
+      "Pak Haji",
+      "Kai Tuha",
+      "Julak Muthalib",
+      "Om Dul",
+    ],
   }),
   person("w-c5", "สมชาย ใจดี", { gender: "male", birthDate: "1933" }),
   person("w-c6", "Oetari", { gender: "female", deceased: true, deathDate: "1945" }),

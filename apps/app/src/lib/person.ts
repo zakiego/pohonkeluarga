@@ -5,7 +5,8 @@ import { parsePartialDate } from "./partial-date"
 export type PersonView = {
   id: string
   name: string
-  nickname: string | null
+  // Main nickname first. Empty when the family uses the full name.
+  nicknames: string[]
   gender: "male" | "female" | "unknown"
   birthDate: string | null
   birthPlace: string | null
@@ -14,6 +15,11 @@ export type PersonView = {
   deathPlace: string | null
   notes: string | null
   photoKey: string | null
+}
+
+// The name the tree card shows: the main nickname, else the full name.
+export function shortName(person: Pick<PersonView, "name" | "nicknames">): string {
+  return person.nicknames[0] ?? person.name
 }
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })

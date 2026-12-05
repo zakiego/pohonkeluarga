@@ -39,7 +39,7 @@ export function PersonSheet(props: Props) {
   const narrow = useIsNarrow()
   const person = props.personId ? props.family.byId.get(props.personId) : undefined
   const { t } = useT()
-  const subtitle = person ? (person.nickname ? `“${person.nickname}”` : lifespan(person)) : ""
+  const subtitle = person ? (person.nicknames.length ? person.nicknames.map((n) => `“${n}”`).join(", ") : lifespan(person)) : ""
   const header = (Title: typeof SheetTitle, Description: typeof SheetDescription) =>
     person && (
       <div className="flex items-center gap-3 pr-10">

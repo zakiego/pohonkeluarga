@@ -5,7 +5,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
-import { lifespan } from "@/lib/person"
+import { lifespan, shortName } from "@/lib/person"
 import type { Family } from "./family"
 import { PersonForm, type PersonFormValues } from "./person-form"
 
@@ -55,7 +55,7 @@ export function RelativeDialog({
       title={
         <>
           {title}
-          {person && <span className="font-normal text-muted-foreground"> · {person.nickname ?? person.name}</span>}
+          {person && <span className="font-normal text-muted-foreground"> · {shortName(person)}</span>}
         </>
       }
     >
@@ -78,7 +78,7 @@ export function RelativeDialog({
               <CommandEmpty className="empty:py-0">{t("person.noResults")}</CommandEmpty>
               <CommandGroup>
                 {candidates.map((p) => (
-                  <CommandItem key={p.id} value={`${p.name} ${p.nickname ?? ""} ${p.id}`} onSelect={() => void onLink(p.id)}>
+                  <CommandItem key={p.id} value={p.id} keywords={p.nicknames} onSelect={() => void onLink(p.id)}>
                     <PersonAvatar person={p} className="size-6 text-[10px]" />
                     <span className="truncate">{p.name}</span>
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{lifespan(p)}</span>
