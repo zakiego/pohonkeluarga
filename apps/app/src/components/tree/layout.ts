@@ -1,6 +1,6 @@
 import { eldestFirstIds } from "@/lib/age"
 import { pathDown } from "@/lib/branches"
-import { childIds, partnerIds } from "@/lib/family"
+import { childIds, isAncestor, partnerIds } from "@/lib/family"
 import type { Family } from "./family"
 
 export const CARD_W = 184
@@ -11,15 +11,30 @@ export const ROW_GAP = 88
 export const LABEL_GUTTER = 120
 
 type Placed = { id: string; x: number; y: number; depth: number }
-type Line = { d: string; kind: string }
+// `far` marks a parent link to someone drawn elsewhere on the canvas, like a
+// cousin who married into another part of the branch.
+type Line = { d: string; kind: string; far?: boolean }
 type Knot = { x: number; y: number; ended: boolean }
-type Sink = { placed: Placed[]; lines: Line[]; knots: Knot[] }
+// `drawn` holds "parent>child" for every parent link a line already shows.
+type Sink = { placed: Placed[]; lines: Line[]; knots: Knot[]; drawn: Set<string> }
+const newSink = (): Sink => ({ placed: [], lines: [], knots: [], drawn: new Set() })
 
-// Smooth S-curve from a parent (or couple) down to a child.
-function curve(x1: number, y1: number, x2: number, y2: number): string {
-  const mid = (y1 + y2) / 2
-  return `M${x1} ${y1}C${x1} ${mid},${x2} ${mid},${x2} ${y2}`
+// Smooth S-curve from a parent (or couple) down to a child. A line that
+// starts inside its row (a couple's knot) first drops straight to `dropTo`,
+// below the cards, so a wide fan never cuts across the parents' cards. A
+// `stub` ends it with a straight drop, for a child whose partner arcs rise
+// above their row, so the line comes down past the arcs, not across them.
+function curve(x1: number, y1: number, x2: number, y2: number, dropTo = y1, stub = 0): string {
+  const top = Math.max(y1, dropTo)
+  const end = y2 - stub
+  const mid = (top + end) / 2
+  const drop = top > y1 ? `V${top}` : ""
+  return `M${x1} ${y1}${drop}C${x1} ${mid},${x2} ${mid},${x2} ${end}${stub ? `V${y2}` : ""}`
 }
+
+// How high a unit's partner arcs rise over its row: a third partner on
+// sits past another card and its arc lifts 16px, 10px more per card.
+const arcRise = (unit: { partners: string[] }) => (unit.partners.length >= 3 ? 16 + 10 * (unit.partners.length - 2) + 12 : 0)
 
 export type LayoutOptions = {
   focusId?: string
@@ -43,8 +58,9 @@ export function layoutTree(family: Family, rootId: string, options: LayoutOption
 
 function layoutDown(family: Family, rootId: string, focusId: string | undefined, formerPartners: boolean, maxDepth: number) {
   const units = unitBuilder(family, focusId, formerPartners, maxDepth)
-  const sink: Sink = { placed: [], lines: [], knots: [] }
+  const sink = newSink()
   units.place(units.build(rootId, 0), LABEL_GUTTER, 0, sink)
+  farLinks(family, sink)
   return finish(sink)
 }
 
@@ -105,7 +121,7 @@ export function layoutBothSides(family: Family, sides: SidesToJoin, options: Lay
 
   // Lay each piece out at zero first to see how far apart they need to sit.
   const trial = (draw: (sink: Sink) => void) => {
-    const sink: Sink = { placed: [], lines: [], knots: [] }
+    const sink = newSink()
     draw(sink)
     return sink.placed
   }
@@ -127,7 +143,7 @@ export function layoutBothSides(family: Family, sides: SidesToJoin, options: Lay
 
   const minX = Math.min(...leftCards.map((p) => p.x), ...kidCards.map((p) => p.x + kidsShift), ...rightCards.map((p) => p.x + rightShift))
   const shift = LABEL_GUTTER - minX
-  const sink: Sink = { placed: [], lines: [], knots: [] }
+  const sink = newSink()
   units.place(left, shift, leftDepth, sink)
   const landings = units.placeRow(kids, shift + kidsShift, coupleDepth + 1, sink)
   units.place(right, shift + rightShift, rightDepth, sink)
@@ -140,10 +156,14 @@ export function layoutBothSides(family: Family, sides: SidesToJoin, options: Lay
   const marriage = (family.index.partnersOf.get(father) ?? []).find((p) => p.personAId === mother || p.personBId === mother)
   if (marriage) sink.knots.push({ x: (from + to) / 2, y: y + CARD_H / 2, ended: marriage.endReason === "divorced" })
   const childY = y + CARD_H + ROW_GAP
+  const stub = Math.max(0, ...kids.map(arcRise))
   kids.forEach((kid, i) => {
     const kind = (family.index.parentsOf.get(kid.id) ?? []).find((l) => l.parentId === father)?.kind ?? "biological"
-    sink.lines.push({ d: curve((from + to) / 2, y + CARD_H / 2 + 10, landings[i]!, childY), kind })
+    sink.lines.push({ d: curve((from + to) / 2, y + CARD_H / 2 + 10, landings[i]!, childY, y + CARD_H + 6, stub), kind })
+    sink.drawn.add(`${father}>${kid.id}`)
+    sink.drawn.add(`${mother}>${kid.id}`)
   })
+  farLinks(family, sink)
   return finish(sink)
 }
 
@@ -160,12 +180,17 @@ function clearance(left: Placed[], right: Placed[]): number {
   return need
 }
 
+// A child under a unit. `coParent` is their other parent in the row. A
+// stepchild (`step`) is the partner's child from another relationship and
+// hangs from the partner's card alone.
+type Child = { unit: Unit; coParent: string | null; step?: boolean }
+
 type Unit = {
   id: string
   partners: string[]
   // The cards in the row, left to right: the person and their partners.
   order: string[]
-  children: { unit: Unit; coParent: string | null }[]
+  children: Child[]
   width: number
 }
 
@@ -179,6 +204,73 @@ function landing(unit: Unit, left: number): number {
   if (unit.partners.length < 2) return left + unit.width / 2
   const start = left + (unit.width - selfWidth(unit)) / 2
   return start + unit.order.indexOf(unit.id) * (CARD_W + PARTNER_GAP) + CARD_W / 2
+}
+
+// Parent links no line shows yet, because the child sits somewhere else on
+// the canvas: a cousin who married into another part of the branch, a
+// grandchild a grandparent adopted, a sister who married a brother of the
+// other side. Each gets a lighter line from the parent (or the parents'
+// knot, when both sit side by side) to the child's own card, so no link is
+// hidden.
+function farLinks(family: Family, sink: Sink) {
+  const at = new Map(sink.placed.map((p) => [p.id, p]))
+  for (const child of sink.placed) {
+    const missing = (family.index.parentsOf.get(child.id) ?? []).filter(
+      (l) => at.has(l.parentId) && !sink.drawn.has(`${l.parentId}>${child.id}`),
+    )
+    const done = new Set<string>()
+    for (const link of missing) {
+      if (done.has(link.parentId)) continue
+      const parent = at.get(link.parentId)!
+      const beside = missing.find((other) => {
+        const o = at.get(other.parentId)!
+        return other !== link && !done.has(other.parentId) && o.y === parent.y && Math.abs(o.x - parent.x) === CARD_W + PARTNER_GAP
+      })
+      done.add(link.parentId)
+      let origin = { x: parent.x + CARD_W / 2, y: parent.y + CARD_H }
+      if (beside) {
+        done.add(beside.parentId)
+        const o = at.get(beside.parentId)!
+        origin = { x: (Math.min(o.x, parent.x) + Math.max(o.x, parent.x) + CARD_W) / 2, y: parent.y + CARD_H / 2 + 10 }
+      }
+      const x = child.x + CARD_W / 2
+      const rowBottom = parent.y + CARD_H + 6
+      const rows = Math.round((child.y - parent.y) / (CARD_H + ROW_GAP))
+      let d: string
+      if (rows === 1) d = curve(origin.x, origin.y, x, child.y, rowBottom)
+      else if (rows > 1) {
+        // Rows in between: drop through a gap between their cards, the one
+        // nearest the child, instead of through someone's card.
+        const between = sink.placed.filter((p) => p.y > parent.y && p.y < child.y)
+        const k = corridor(between, x)
+        const top = parent.y + CARD_H + ROW_GAP / 2
+        const bottom = child.y - ROW_GAP / 2
+        const s1 = (rowBottom + top) / 2
+        const s2 = (bottom + child.y) / 2
+        d = `M${origin.x} ${origin.y}V${rowBottom}C${origin.x} ${s1},${k} ${s1},${k} ${top}V${bottom}C${k} ${s2},${x} ${s2},${x} ${child.y}`
+      } else {
+        // The child sits in the parent's row or above it: come up under
+        // their card from below.
+        d = `M${origin.x} ${origin.y}V${rowBottom}C${origin.x} ${rowBottom + ROW_GAP / 2},${x} ${child.y + CARD_H + ROW_GAP / 2},${x} ${child.y + CARD_H}`
+      }
+      sink.lines.push({ d, kind: link.kind, far: true })
+      sink.drawn.add(`${link.parentId}>${child.id}`)
+      if (beside) sink.drawn.add(`${beside.parentId}>${child.id}`)
+    }
+  }
+}
+
+// The x nearest `want` that no card in `cards` covers, with a little room
+// on each side, so a line can run straight down past all of them. The gap
+// between partners is blocked too: their line and heart sit there.
+function corridor(cards: Placed[], want: number): number {
+  const room = 8
+  const coupled = (c: Placed) => cards.some((o) => o.y === c.y && o.x === c.x + CARD_W + PARTNER_GAP)
+  const blocked = (x: number) =>
+    cards.some((c) => x > c.x - room && x < c.x + CARD_W + (coupled(c) ? PARTNER_GAP : 0) + room)
+  if (!blocked(want)) return want
+  const candidates = cards.flatMap((c) => [c.x - room - 4, c.x + CARD_W + room + 4]).filter((x) => !blocked(x))
+  return candidates.reduce((best, x) => (Math.abs(x - want) < Math.abs(best - want) ? x : best), candidates[0] ?? want)
 }
 
 function finish({ placed, lines, knots }: Sink) {
@@ -227,9 +319,20 @@ function unitBuilder(family: Family, focusId: string | undefined, formerPartners
     // A parent at the end of a line is held back for it, so only the line
     // itself can bring them in.
     const free = (c: string) => !used.has(c) || (line?.child === c && anchors.has(c))
+    // A child adopted (or step-linked) by this person whose birth parent is
+    // one of this person's descendants, like a grandson his grandmother
+    // adopted, stays with his birth parents a generation down. The adoption
+    // shows as a far link.
+    const raisedHere = (c: string) => {
+      const kind = (family.index.parentsOf.get(c) ?? []).find((l) => l.parentId === id)?.kind
+      if (kind === "biological") return true
+      return !(family.index.parentsOf.get(c) ?? []).some(
+        (l) => l.kind === "biological" && l.parentId !== id && isAncestor(family.index, id, l.parentId),
+      )
+    }
     let kids = eldestFirstIds(
       family.index,
-      (depth < maxDepth ? childIds(family.index, id) : []).filter((c) => free(c) && family.byId.has(c)),
+      (depth < maxDepth ? childIds(family.index, id) : []).filter((c) => free(c) && family.byId.has(c) && raisedHere(c)),
       family.byId,
     )
     if (line && kids.includes(line.child)) {
@@ -247,19 +350,45 @@ function unitBuilder(family: Family, focusId: string | undefined, formerPartners
       const other = others[0]
       // A hidden former partner stays hidden as a co-parent too.
       const hidden = other !== undefined && !formerPartners && other !== focusId && divorced(id, other)
-      if (other && !hidden && !used.has(other) && family.byId.has(other)) {
+      // A co-parent from this person's own line (a son who adopted a child
+      // together with his father) has their own place in the tree; the
+      // shared child links to them with a far line instead.
+      const ownLine = other !== undefined && (kids.includes(other) || isAncestor(family.index, id, other) || isAncestor(family.index, other, id))
+      if (other && !hidden && !ownLine && !used.has(other) && family.byId.has(other)) {
         partners.push(other)
         used.add(other)
       }
     }
     kids.forEach((k) => used.add(k))
-    const children = kids.map((kid) => {
+    // A spouse's children from another relationship are stepchildren here.
+    // Only a marriage that still holds brings them in: a former spouse's
+    // later children, or a late spouse's, aren't this person's family.
+    const own = new Set(childIds(family.index, id))
+    const stepKids: [string, string][] = []
+    if (depth < maxDepth) {
+      for (const p of partners) {
+        const marriage = (family.index.partnersOf.get(id) ?? []).find((m) => m.personAId === p || m.personBId === p)
+        if (!marriage || marriage.endReason) continue
+        const theirs = (family.index.childrenOf.get(p) ?? [])
+          .filter((l) => l.kind !== "step" && !own.has(l.childId) && !used.has(l.childId) && family.byId.has(l.childId))
+          .map((l) => l.childId)
+        for (const kid of eldestFirstIds(family.index, theirs, family.byId)) {
+          used.add(kid)
+          stepKids.push([kid, p])
+        }
+      }
+    }
+    const children: Child[] = kids.map((kid) => {
       used.delete(kid)
       return {
         unit: build(kid, depth + 1),
         coParent: otherParents(kid, id).find((p) => partners.includes(p)) ?? null,
       }
     })
+    for (const [kid, p] of stepKids) {
+      used.delete(kid)
+      children.push({ unit: build(kid, depth + 1), coParent: p, step: true })
+    }
     // With two partners, one sits on each side so neither line crosses a card.
     // A parent the two branches join at keeps their partners on the outside.
     const anchored = anchorSide.get(id)
@@ -271,12 +400,18 @@ function unitBuilder(family: Family, focusId: string | undefined, formerPartners
           : partners.length >= 2
             ? [partners[0]!, id, ...partners.slice(1)]
             : [id, ...partners]
-    // Children sit under the couple they come from, left to right in the
-    // order the partners sit, so a line never crosses to the far side. A
-    // child with only this parent goes under their own card. The sort is
-    // stable, so each couple's children stay eldest first.
-    const under = (c: { coParent: string | null }) => order.indexOf(c.coParent ?? id)
-    children.sort((a, b) => under(a) - under(b))
+    // Children sit in the order their lines start along the row, so no two
+    // lines cross: a couple's children under the knot between them, a child
+    // of this parent alone under their card, a stepchild or the child of a
+    // partner further along under that partner's card. The sort is stable,
+    // so each group stays eldest first.
+    const self = order.indexOf(id)
+    const slot = (c: Child) => {
+      if (!c.coParent) return self
+      const co = order.indexOf(c.coParent)
+      return !c.step && Math.abs(co - self) === 1 ? (co + self) / 2 : co
+    }
+    children.sort((a, b) => slot(a) - slot(b))
     if (line) {
       const i = children.findIndex((c) => c.unit.id === line.child)
       if (i >= 0) {
@@ -328,20 +463,27 @@ function unitBuilder(family: Family, focusId: string | undefined, formerPartners
     const childUnits = unit.children.map((c) => c.unit)
     const landings = placeRow(childUnits, left + (unit.width - rowWidth(childUnits)) / 2, depth + 1, sink)
     const childY = y + CARD_H + ROW_GAP
-    unit.children.forEach(({ unit: child, coParent }, i) => {
+    // Every line of one family bends in the same band, so lines that share
+    // an origin never cross, even when one child needs a straight drop
+    // past partner arcs.
+    const stub = Math.max(0, ...childUnits.map(arcRise))
+    unit.children.forEach(({ unit: child, coParent, step }, i) => {
       const own = xs.get(unit.id)!
       const co = coParent ? xs.get(coParent)! : null
       // Children of side-by-side partners hang from the gap between them.
-      // Children of a partner further along hang from that partner's card,
-      // so the line never comes out from under someone else.
+      // Children of a partner further along, and stepchildren, hang from that
+      // partner's card, so the line never comes out from under someone else.
       const origin =
         co === null
           ? { x: own + CARD_W / 2, y: y + CARD_H }
-          : apart(coParent!) === 1
+          : !step && apart(coParent!) === 1
             ? { x: (Math.min(own, co) + Math.max(own, co) + CARD_W) / 2, y: y + CARD_H / 2 + 10 }
             : { x: co + CARD_W / 2, y: y + CARD_H }
-      const kind = (family.index.parentsOf.get(child.id) ?? []).find((l) => l.parentId === unit.id)?.kind ?? "biological"
-      sink.lines.push({ d: curve(origin.x, origin.y, landings[i]!, childY), kind })
+      const from = step ? coParent! : unit.id
+      const kind = (family.index.parentsOf.get(child.id) ?? []).find((l) => l.parentId === from)?.kind ?? "biological"
+      sink.lines.push({ d: curve(origin.x, origin.y, landings[i]!, childY, y + CARD_H + 6, stub), kind })
+      if (!step) sink.drawn.add(`${unit.id}>${child.id}`)
+      if (coParent) sink.drawn.add(`${coParent}>${child.id}`)
     })
   }
 

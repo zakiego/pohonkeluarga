@@ -379,13 +379,15 @@ export function TreeCanvas({
     if (Math.hypot(vx, vy) > 0.15) fling(vx, vy)
   }
 
-  const stroke = (kind: string) =>
+  // A far line (a parent link to someone drawn elsewhere, like a cousin who
+  // married in) is lighter, so it reads as a second link, not the main one.
+  const stroke = (kind: string, far?: boolean) =>
     kind === "partner"
       ? { stroke: "var(--color-foreground)", strokeOpacity: 0.45, strokeWidth: 1.5 }
       : {
           stroke: "var(--color-primary)",
-          strokeOpacity: 0.75,
-          strokeWidth: 2,
+          strokeOpacity: far ? 0.4 : 0.75,
+          strokeWidth: far ? 1.5 : 2,
           strokeDasharray: kind === "biological" ? undefined : "5 5",
         }
 
@@ -418,7 +420,7 @@ export function TreeCanvas({
           ))}
           <svg className="absolute inset-0 overflow-visible" width={width} height={height} aria-hidden>
             {lines.map((line, i) => (
-              <path key={i} d={line.d} fill="none" strokeLinecap="round" {...stroke(line.kind)} />
+              <path key={i} d={line.d} fill="none" strokeLinecap="round" {...stroke(line.kind, line.far)} />
             ))}
           </svg>
           {knots.map((knot, i) => (
