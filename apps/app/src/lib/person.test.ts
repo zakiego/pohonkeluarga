@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest"
+import { initials } from "./person"
+
+describe("initials", () => {
+  it("takes the first and last word", () => {
+    expect(initials("Abdul Rahman")).toBe("AR")
+    expect(initials("Muhammad Fadhil Ramadhan Kusumawardhana")).toBe("MK")
+    expect(initials("Jo")).toBe("J")
+  })
+
+  it("skips titles and degrees", () => {
+    expect(initials("H. Ahmad Dahlan, S.Pd.I.")).toBe("AD")
+    expect(initials("Prof. Dr. Ir. Raden Mas Hadiningrat, S.H., Ph.D.")).toBe("RH")
+    expect(initials("Budi S.")).toBe("BS")
+    expect(initials("Dr.")).toBe("D")
+    expect(initials(", S.H.")).toBe("S")
+  })
+
+  it("never splits a character", () => {
+    expect(initials("🌸 Melati Putri")).toBe("MP")
+    expect(initials("林美玲")).toBe("林")
+    expect(initials("Nguyễn Thị Hương")).toBe("NH")
+    expect(initials("🌸")).toBe("🌸")
+  })
+})
