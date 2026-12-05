@@ -1,0 +1,33 @@
+# docker compose up -d --build, then open http://127.0.0.1:4817.
+# Settings come from .env next to this file (docs: /docs/configuration).
+name: pohonkeluarga
+
+services:
+  app:
+    build: .
+    image: pohonkeluarga:latest
+    restart: unless-stopped
+    mem_limit: 768m
+    ports:
+      # Loopback only: put a reverse proxy or a tunnel in front for HTTPS.
+      - "127.0.0.1:4817:3000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+      retries: 3
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  data:

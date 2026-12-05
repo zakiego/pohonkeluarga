@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { HeartIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon, XIcon } from "lucide-react"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { PersonAvatar } from "@/components/person-avatar"
+import { Button } from "@/components/ui/button"
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Separator } from "@/components/ui/separator"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useT } from "@/i18n/context"
+import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
+import { kinshipFrom, kinshipKey } from "@/lib/kinship"
+import { formatPartialDate } from "@/lib/partial-date"
+import { lifespan, type PersonView } from "@/lib/person"
+import type { Family } from "./family"
+import type { RelativeType } from "./relative-dialog"
+
+function useIsNarrow() {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)")
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+  return narrow
+}
+
+export type LinkRef = { kind: "parent"; id: string } | { kind: "partner"; id: string }
+
+type Props = {
+  family: Family
+  personId: string | null
+  focusId: string | null
+  canEdit: boolean
+  onClose: () => void
+  onOpen: (id: string) => void
+  onFocus: (id: string) => void
+  onEdit: (person: PersonView) => void
+  onAddRelative: (type: RelativeType, personId: string) => void
+  onRemoveLink: (link: LinkRef) => Promise<void>
+  onDelete: (person: PersonView) => Promise<void>
+}
+
+// A person's details: a side sheet on a wide screen, a drawer you can swipe
+// down on a phone.
+export function PersonSheet(props: Props) {
+  const narrow = useIsNarrow()
+  const person = props.personId ? props.family.byId.get(props.personId) : undefined
+  const { t } = useT()
+  const subtitle = person ? (person.nickname ? `“${person.nickname}”` : lifespan(person)) : ""
+  const header = (Title: typeof SheetTitle, Description: typeof SheetDescription) =>
+    person && (
+      <div className="flex items-center gap-3 pr-10">
+        <PersonAvatar person={person} className="size-12 text-sm" />
+        <div className="min-w-0">
+          <Title className="break-words">{person.name}</Title>
+          <Description>{subtitle || t("common.unknown")}</Description>
+        </div>
+      </div>
+    )
+
+  if (narrow) {
+    return (
+      <Drawer open={Boolean(person)} onOpenChange={(open) => !open && props.onClose()} showSwipeHandle>
+        <DrawerContent>
+          <DrawerHeader className="pb-3 group-data-[swipe-axis=y]/drawer-popup:text-left">{header(DrawerTitle, DrawerDescription)}</DrawerHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+            {person && <PersonDetails {...props} person={person} />}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    )
+  }
+  return (
+    <Sheet open={Boolean(person)} onOpenChange={(open) => !open && props.onClose()}>
+      <SheetContent side="right" className="gap-0 overflow-y-auto">
+        <SheetHeader>{header(SheetTitle, SheetDescription)}</SheetHeader>
+        {person && <PersonDetails {...props} person={person} />}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function PersonDetails({
+  family,
+  person,
+  focusId,
+  canEdit,
+  onOpen,
+  onFocus,
+  onEdit,
+  onAddRelative,
+  onRemoveLink,
+  onDelete,
+}: Props & { person: PersonView }) {
+  const { t, locale } = useT()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  // The last link asked about stays in state, so the dialog text doesn't go
+  // blank while it animates out.
+  const [removing, setRemoving] = useState<{ ref: LinkRef; name: string } | null>(null)
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const kin = useMemo(() => kinshipFrom(family.index, family.people, person.id), [family, person])
+
+  // Each relative with the link that ties them to this person, so an editor
+  // can remove that one link.
+  const groups = useMemo(() => {
+    const parentLink = (parentId: string, childId: string) =>
+      (family.index.parentsOf.get(childId) ?? []).find((l) => l.parentId === parentId)
+    const partnerLink = (other: string) =>
+      (family.index.partnersOf.get(person.id) ?? []).find((p) => p.personAId === other || p.personBId === other)
+    const kindNote = (kind: string) => (kind === "biological" ? null : t(`relation.${kind as "adopted" | "step"}`))
+    const rows = (ids: string[], link: (id: string) => { ref: LinkRef; note: string | null } | null) =>
+      ids.flatMap((id) => {
+        const relative = family.byId.get(id)
+        return relative ? [{ relative, ...(link(id) ?? { ref: null, note: null }) }] : []
+      })
+    return [
+      {
+        title: t("person.parents"),
+        rows: rows(parentIds(family.index, person.id), (id) => {
+          const l = parentLink(id, person.id)
+          return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind) } : null
+        }),
+      },
+      {
+        title: t("person.partners"),
+        rows: rows(partnerIds(family.index, person.id), (id) => {
+          const p = partnerLink(id)
+          if (!p) return null
+          const since = formatPartialDate(p.startDate, locale)
+          const note = p.endReason
+            ? t(`relation.${p.endReason as "divorced" | "widowed"}`)
+            : since
+              ? t("person.married", { date: since })
+              : null
+          return { ref: { kind: "partner", id: p.id }, note }
+        }),
+      },
+      {
+        title: t("person.children"),
+        rows: rows(childIds(family.index, person.id), (id) => {
+          const l = parentLink(person.id, id)
+          return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind) } : null
+        }),
+      },
+      { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id), () => null) },
+    ].filter((g) => g.rows.length > 0)
+  }, [family, person, t, locale])
+
+  const born = formatPartialDate(person.birthDate, locale)
+  const died = formatPartialDate(person.deathDate, locale)
+  const facts = [
+    born || person.birthPlace ? `${t("person.birth")} ${[born, person.birthPlace].filter(Boolean).join(", ")}` : null,
+    person.deceased ? `${t("person.death")} ${[died ?? "?", person.deathPlace].filter(Boolean).join(", ")}` : null,
+  ].filter((fact): fact is string => Boolean(fact))
+
+  const action = (icon: ReactNode, label: string, onClick: () => void) => (
+    <Button size="sm" variant="outline" onClick={onClick}>
+      {icon}
+      {label}
+    </Button>
+  )
+
+  return (
+    <>
+      {(facts.length > 0 || person.notes) && (
+        <div className="flex flex-col gap-1 px-4 pb-3 text-sm text-muted-foreground">
+          {facts.map((fact) => (
+            <p key={fact}>{fact}</p>
+          ))}
+          {person.notes && <p className="pt-1 whitespace-pre-line text-foreground">{person.notes}</p>}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2 px-4 pb-4">
+        {person.id !== focusId && action(<UsersRoundIcon data-icon="inline-start" />, t("tree.focus"), () => onFocus(person.id))}
+        {canEdit && (
+          <>
+            {action(<PencilIcon data-icon="inline-start" />, t("common.edit"), () => onEdit(person))}
+            {action(<UserRoundPlusIcon data-icon="inline-start" />, t("person.addParent"), () => onAddRelative("parent", person.id))}
+            {action(<HeartIcon data-icon="inline-start" />, t("person.addPartner"), () => onAddRelative("partner", person.id))}
+            {action(<PlusIcon data-icon="inline-start" />, t("person.addChild"), () => onAddRelative("child", person.id))}
+          </>
+        )}
+      </div>
+      <Separator />
+      <div className="flex flex-col gap-5 p-4">
+        {groups.map((group) => (
+          <section key={group.title} className="flex flex-col gap-1">
+            <h3 className="px-2 text-xs font-medium text-muted-foreground">{group.title}</h3>
+            <ItemGroup className="gap-1">
+              {group.rows.map(({ relative, ref, note }) => {
+                const k = kin.get(relative.id)
+                const label = k && k !== "self" ? t(kinshipKey(k, relative.gender)) : null
+                return (
+                  <div key={relative.id} role="listitem" className="flex items-center gap-1">
+                    <Item size="sm" className="min-w-0 flex-1 px-2 py-1.5 hover:bg-muted" render={<button type="button" onClick={() => onOpen(relative.id)} />}>
+                      <ItemMedia>
+                        <PersonAvatar person={relative} className="size-7 text-[10px]" />
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle className="max-w-full truncate">{relative.name}</ItemTitle>
+                        <ItemDescription className="truncate">{[label, note, lifespan(relative)].filter(Boolean).join(" · ")}</ItemDescription>
+                      </ItemContent>
+                    </Item>
+                    {canEdit && ref && (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("relation.remove")}
+                              onClick={() => {
+                                setRemoving({ ref, name: relative.name })
+                                setRemoveOpen(true)
+                              }}
+                            />
+                          }
+                        >
+                          <XIcon />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("relation.remove")}</TooltipContent>
+                      </Tooltip>
+                    )}
+                  </div>
+                )
+              })}
+            </ItemGroup>
+          </section>
+        ))}
+        {canEdit && (
+          <Button variant="destructive" size="sm" className="self-start" onClick={() => setConfirmDelete(true)}>
+            <Trash2Icon data-icon="inline-start" />
+            {t("common.delete")}
+          </Button>
+        )}
+      </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t("person.deleteTitle")}
+        body={t("person.deleteConfirm", { name: person.name })}
+        action={t("common.delete")}
+        onConfirm={() => onDelete(person)}
+      />
+      <ConfirmDialog
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
+        title={t("relation.remove")}
+        body={removing ? t("relation.removeConfirm", { a: person.name, b: removing.name }) : ""}
+        action={t("relation.remove")}
+        onConfirm={async () => {
+          if (removing) await onRemoveLink(removing.ref)
+        }}
+      />
+    </>
+  )
+}

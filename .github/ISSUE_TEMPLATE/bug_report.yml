@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Pohon Keluarga doesn't work the way the docs say it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a security problem? Don't open an issue. See SECURITY.md for how to report it privately.
+        Remove names, emails and family details from anything you paste below.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem.
+      placeholder: |
+        1. Open a tree and add a person with ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The commit SHA you built from, or the release from the changelog."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sign-in and accounts
+        - People and relationships
+        - Tree view
+        - Sharing
+        - Self-hosting (Docker, database)
+        - Docs or site
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Server log lines around the problem. Remove names, emails and family details first.
+      render: text

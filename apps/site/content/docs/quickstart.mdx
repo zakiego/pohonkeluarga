@@ -1,0 +1,39 @@
+---
+title: Quickstart
+description: Run Pohon Keluarga with Docker, create an account and start a tree in about five minutes.
+---
+
+You need Docker. Everything else comes in the image.
+
+<Steps>
+<Step>
+
+### Start the container
+
+```bash
+git clone https://github.com/zakiego/pohonkeluarga
+cd pohonkeluarga
+printf 'PUBLIC_URL=http://localhost:4817\nAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+docker compose up -d --build
+```
+
+The app listens on `http://localhost:4817`. With no `DATABASE_URL`, it keeps a SQLite file in the container's `data` volume.
+
+</Step>
+<Step>
+
+### Create an account
+
+Open `http://localhost:4817/signup`, enter a name, an email and a password of at least 8 characters.
+
+</Step>
+<Step>
+
+### Start a tree
+
+Choose **Pohon baru** (New tree), give it a name like "Keluarga Besar Rahman", then add the first person. From their card you can add parents, partners and children.
+
+</Step>
+</Steps>
+
+The app's language follows your browser and defaults to Indonesian. Switch it from the account menu.

@@ -1,0 +1,28 @@
+---
+title: Self-hosting
+description: Run Pohon Keluarga on your own server with Docker, behind a proxy or tunnel.
+---
+
+The repo's `compose.yaml` builds one image with the app and this site in it, and publishes it on `127.0.0.1:4817`, reachable only from the host. Put a reverse proxy or a tunnel in front for HTTPS.
+
+```bash
+docker compose up -d --build
+curl -s http://127.0.0.1:4817/api/health
+```
+
+The health check answers `{"ok":true}` once the database responds. Migrations run on start, so an upgrade is a pull and a rebuild:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+## Where the data lives
+
+With no `DATABASE_URL`, data goes to a SQLite file in the `data` volume. Back it up by copying the file while the container is stopped, or with `sqlite3 .backup`.
+
+To keep data outside the container, point `DATABASE_URL` at any libSQL server, such as a self-hosted [Lumbung](https://lumbung.zakiego.com), and set `DATABASE_AUTH_TOKEN`. See [Configuration](/docs/configuration).
+
+## Sign-ups
+
+Anyone who reaches the app can create an account by default. Set `SIGNUP=invite` to allow only emails that have a pending tree invite.
