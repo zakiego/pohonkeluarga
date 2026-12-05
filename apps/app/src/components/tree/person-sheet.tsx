@@ -11,9 +11,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useIsNarrow } from "@/hooks/use-is-narrow"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
+import { eldestFirstIds } from "@/lib/age"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
 import { formatPartialDate } from "@/lib/partial-date"
-import { compareBirth, lifespan, type PersonView } from "@/lib/person"
+import { lifespan, type PersonView } from "@/lib/person"
 import type { Family } from "./family"
 import type { RelativeType } from "./relative-dialog"
 
@@ -35,8 +36,6 @@ type Props = {
 
 // A person's details: a side sheet on a wide screen, a drawer you can swipe
 // down on a phone.
-
-const noBirth = { birthDate: null, birthOrder: null }
 export function PersonSheet(props: Props) {
   const narrow = useIsNarrow()
   const person = props.personId ? props.family.byId.get(props.personId) : undefined
@@ -102,7 +101,7 @@ function PersonDetails({
       (family.index.parentsOf.get(childId) ?? []).find((l) => l.parentId === parentId)
     const partnerLink = (other: string) =>
       (family.index.partnersOf.get(person.id) ?? []).find((p) => p.personAId === other || p.personBId === other)
-    const byBirth = (a: string, b: string) => compareBirth(family.byId.get(a) ?? noBirth, family.byId.get(b) ?? noBirth)
+    const eldest = (ids: string[]) => eldestFirstIds(family.index, ids, family.byId)
     const kindNote = (kind: string) => (kind === "biological" ? null : t(`relation.${kind as "adopted" | "step"}`))
     const rows = (ids: string[], link: (id: string) => { ref: LinkRef; note: string | null } | null) =>
       ids.flatMap((id) => {
@@ -133,12 +132,12 @@ function PersonDetails({
       },
       {
         title: t("person.children"),
-        rows: rows(childIds(family.index, person.id).sort(byBirth), (id) => {
+        rows: rows(eldest(childIds(family.index, person.id)), (id) => {
           const l = parentLink(person.id, id)
           return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind) } : null
         }),
       },
-      { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id, byBirth), () => null) },
+      { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id, eldest), () => null) },
     ].filter((g) => g.rows.length > 0)
   }, [family, person, t, locale])
 

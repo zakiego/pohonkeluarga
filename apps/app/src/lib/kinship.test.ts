@@ -46,10 +46,37 @@ describe("kinship edge cases", () => {
 
   it("uses birth order for Kakak and Adik when dates are missing", () => {
     const withOrder = demoPeople.map((person) =>
-      person.id === "putri" ? { ...person, birthDate: null, birthOrder: 1 } : person.id === "rizky" ? { ...person, birthDate: null, birthOrder: 2 } : person,
+      person.id === "bagas" ? { ...person, birthDate: null, birthOrder: 1 } : person.id === "aditya" ? { ...person, birthDate: null, birthOrder: 2 } : person,
     )
-    expect(kinshipFrom(index, withOrder, "rizky").get("putri")).toBe("older_sibling")
-    expect(kinshipFrom(index, withOrder, "putri").get("rizky")).toBe("younger_sibling")
+    expect(kinshipFrom(index, withOrder, "aditya").get("bagas")).toBe("older_sibling")
+    expect(kinshipFrom(index, withOrder, "bagas").get("aditya")).toBe("younger_sibling")
+  })
+
+  it("ignores birth order between half-siblings", () => {
+    const halves = indexFamily(
+      [
+        { id: "l1", parentId: "dad", childId: "x", kind: "biological" },
+        { id: "l2", parentId: "first", childId: "x", kind: "biological" },
+        { id: "l3", parentId: "dad", childId: "y", kind: "biological" },
+        { id: "l4", parentId: "second", childId: "y", kind: "biological" },
+      ],
+      [],
+    )
+    const people = [
+      { id: "dad", gender: "male", birthDate: null },
+      { id: "first", gender: "female", birthDate: null },
+      { id: "second", gender: "female", birthDate: null },
+      { id: "x", gender: "male", birthDate: null, birthOrder: 2 },
+      { id: "y", gender: "female", birthDate: null, birthOrder: 1 },
+    ]
+    expect(kinshipFrom(halves, people, "x").get("y")).toBe("sibling")
+  })
+
+  it("agrees with the sort when only one sibling has a birth order", () => {
+    const people = demoPeople.map((person) =>
+      person.id === "bagas" ? { ...person, birthDate: "2015", birthOrder: null } : person.id === "aditya" ? { ...person, birthDate: "2018", birthOrder: 1 } : person,
+    )
+    expect(kinshipFrom(index, people, "aditya").get("bagas")).toBe("older_sibling")
   })
 
   it("builds a gendered message key", () => {

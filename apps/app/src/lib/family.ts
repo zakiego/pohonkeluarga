@@ -50,16 +50,18 @@ export function partnerIds(index: FamilyIndex, personId: string): string[] {
   return (index.partnersOf.get(personId) ?? []).map((p) => (p.personAId === personId ? p.personBId : p.personAId))
 }
 
-// People who share at least one parent, nearest first by how many they share,
-// then by `order` (eldest first, when the caller passes compareBirth).
-export function siblingIds(index: FamilyIndex, personId: string, order?: (a: string, b: string) => number): string[] {
+// People who share at least one parent, nearest first by how many they share.
+// `order` sorts each of those groups (eldest first, with eldestFirstIds).
+export function siblingIds(index: FamilyIndex, personId: string, order?: (ids: string[]) => string[]): string[] {
   const shared = new Map<string, number>()
   for (const parent of parentIds(index, personId)) {
     for (const child of childIds(index, parent)) {
       if (child !== personId) shared.set(child, (shared.get(child) ?? 0) + 1)
     }
   }
-  return [...shared.entries()].sort((a, b) => b[1] - a[1] || (order?.(a[0], b[0]) ?? 0)).map(([id]) => id)
+  const groups = new Map<number, string[]>()
+  for (const [id, n] of shared) groups.set(n, [...(groups.get(n) ?? []), id])
+  return [...groups.entries()].sort((a, b) => b[0] - a[0]).flatMap(([, ids]) => (order ? order(ids) : ids))
 }
 
 export function isAncestor(index: FamilyIndex, ancestorId: string, personId: string): boolean {

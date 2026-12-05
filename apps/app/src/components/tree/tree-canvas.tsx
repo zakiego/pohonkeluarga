@@ -6,8 +6,9 @@ import { ButtonGroup } from "@/components/ui/button-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
+import { eldestFirstIds } from "@/lib/age"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
-import { compareBirth, lifespan, shortName } from "@/lib/person"
+import { lifespan, shortName } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 
@@ -67,7 +68,6 @@ export function layoutTree(family: Family, rootId: string) {
   const lines: Line[] = []
   const knots: Knot[] = []
   const used = new Set<string>()
-  const byBirth = (a: string, b: string) => compareBirth(family.byId.get(a)!, family.byId.get(b)!)
 
   type Unit = { id: string; partners: string[]; children: { unit: Unit; coParent: string | null }[]; width: number }
 
@@ -75,9 +75,11 @@ export function layoutTree(family: Family, rootId: string) {
     used.add(id)
     const partners = partnerIds(family.index, id).filter((p) => !used.has(p) && family.byId.has(p))
     partners.forEach((p) => used.add(p))
-    const kids = childIds(family.index, id)
-      .filter((c) => !used.has(c) && family.byId.has(c))
-      .sort(byBirth)
+    const kids = eldestFirstIds(
+      family.index,
+      childIds(family.index, id).filter((c) => !used.has(c) && family.byId.has(c)),
+      family.byId,
+    )
     kids.forEach((k) => used.add(k))
     const children = kids.map((kid) => {
       used.delete(kid)

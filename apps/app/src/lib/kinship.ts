@@ -1,5 +1,5 @@
+import { compareAge, fullSiblings } from "./age"
 import { childIds, parentIds, partnerIds, type FamilyIndex } from "./family"
-import { parsePartialDate } from "./partial-date"
 
 // How each person is related to the one the tree is centered on, named the
 // way an Indonesian family says it: Kakek, Om, Sepupu, Besan. The kind is a
@@ -65,27 +65,14 @@ function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Step[]>
   return paths
 }
 
-// Below zero when a is older. A birth order set on both wins over dates, the
-// same way compareBirth sorts siblings.
-function compareAge(a: KinPerson, b: KinPerson): number | null {
-  if (a.birthOrder && b.birthOrder && a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder
-  const da = parsePartialDate(a.birthDate)
-  const db = parsePartialDate(b.birthDate)
-  if (!da || !db) return null
-  const ka = da.year * 10000 + (da.month ?? 0) * 100 + (da.day ?? 0)
-  const kb = db.year * 10000 + (db.month ?? 0) * 100 + (db.day ?? 0)
-  if (!da.month || !db.month) return da.year === db.year ? null : da.year - db.year
-  return ka - kb
-}
-
-function classify(path: Step[], person: KinPerson, focus: KinPerson, partnershipEnded: boolean): Kin {
+function classify(path: Step[], person: KinPerson, focus: KinPerson, partnershipEnded: boolean, sameParents: boolean): Kin {
   const p = path.join("")
   if (p === "") return "self"
   if (/^u+$/.test(p)) return (["parent", "grandparent", "great_grandparent"] as const)[p.length - 1] ?? "ancestor"
   if (/^d+$/.test(p)) return (["child", "grandchild", "great_grandchild"] as const)[p.length - 1] ?? "descendant"
   switch (p) {
     case "ud": {
-      const age = compareAge(person, focus)
+      const age = compareAge(person, focus, sameParents)
       return age === null ? "sibling" : age < 0 ? "older_sibling" : "younger_sibling"
     }
     case "uud":
@@ -136,7 +123,7 @@ export function kinshipFrom(
       )
       ended = Boolean(link?.endReason === "divorced")
     }
-    result.set(person.id, classify(path, person, focus, ended))
+    result.set(person.id, classify(path, person, focus, ended, fullSiblings(index, person.id, focus.id)))
   }
   return result
 }

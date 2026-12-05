@@ -5,9 +5,9 @@
 import { count, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { translate } from "@/i18n/format"
+import { eldestFirstIds } from "@/lib/age"
 import { childIds, indexFamily, parentIds, partnerIds, siblingIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
-import { compareBirth } from "@/lib/person"
 import { AppError, treeAccessFor } from "./access"
 import type { SessionUser } from "./auth"
 import { getDb } from "./db/client"
@@ -175,7 +175,7 @@ const tools: Tool[] = [
       if (!me) throw new AppError("not_found")
       const kin = kinshipFrom(index, data.people, me.id)
       const byId = new Map(data.people.map((p) => [p.id, p]))
-      const byBirth = (a: string, b: string) => compareBirth(byId.get(a)!, byId.get(b)!)
+      const eldest = (ids: string[]) => eldestFirstIds(index, ids, byId)
       const relatives = (ids: string[]) =>
         ids.flatMap((rid) => {
           const p = byId.get(rid)
@@ -191,8 +191,8 @@ const tools: Tool[] = [
         person: me,
         parents: relatives(parentIds(index, me.id)),
         partners,
-        children: relatives(childIds(index, me.id).sort(byBirth)),
-        siblings: relatives(siblingIds(index, me.id, byBirth)),
+        children: relatives(eldest(childIds(index, me.id))),
+        siblings: relatives(siblingIds(index, me.id, eldest)),
       }
     },
   },
