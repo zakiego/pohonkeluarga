@@ -51,7 +51,7 @@ The old `nickname` string still works on `add_person` and `update_person` as a o
 
 ### Birth order
 
-Families often know who came first long after the dates are forgotten. `birth_order` on `add_person` and `update_person` is a person's place among their siblings, 1 for the eldest, and `null` clears it. Siblings sort by it first, then by birth date, and it decides Kakak or Adik when the dates can't.
+Families often know who came first long after the dates are forgotten. `birth_order` on `add_person` and `update_person` is a person's place among their siblings, 1 for the eldest, and `null` clears it. It only counts between siblings with the same parents, where it wins over birth dates. Half-siblings are compared by birth date. Siblings sort and get Kakak or Adik by the same rule.
 
 ```json
 { "tree_id": "<tree>", "person_id": "<person>", "birth_order": 4 }

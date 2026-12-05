@@ -1,3 +1,4 @@
+import { compareAge, fullSiblings } from "./age"
 import { childIds, parentIds, partnerIds, type FamilyIndex } from "./family"
 import { parsePartialDate } from "./partial-date"
 
@@ -70,19 +71,6 @@ function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Step[]>
   return paths
 }
 
-// Below zero when a is older. A birth order set on both wins over dates, the
-// same way compareBirth sorts siblings.
-function compareAge(a: KinPerson, b: KinPerson): number | null {
-  if (a.birthOrder && b.birthOrder && a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder
-  const da = parsePartialDate(a.birthDate)
-  const db = parsePartialDate(b.birthDate)
-  if (!da || !db) return null
-  const ka = da.year * 10000 + (da.month ?? 0) * 100 + (da.day ?? 0)
-  const kb = db.year * 10000 + (db.month ?? 0) * 100 + (db.day ?? 0)
-  if (!da.month || !db.month) return da.year === db.year ? null : da.year - db.year
-  return ka - kb
-}
-
 // Parents who count by blood or by law: biological and adopted, not step.
 function realParents(index: FamilyIndex, id: string): Map<string, string> {
   return new Map((index.parentsOf.get(id) ?? []).filter((l) => l.kind !== "step").map((l) => [l.parentId, l.kind]))
@@ -105,7 +93,7 @@ function siblingKind(index: FamilyIndex, person: KinPerson, focus: KinPerson, ge
   const a = parsePartialDate(focus.birthDate)
   const b = parsePartialDate(person.birthDate)
   if (a?.day && b?.day && a.year === b.year && a.month === b.month && a.day === b.day) return "twin"
-  const age = compareAge(person, focus)
+  const age = compareAge(person, focus, fullSiblings(index, person.id, focus.id))
   return age === null ? "sibling" : age < 0 ? "older_sibling" : "younger_sibling"
 }
 

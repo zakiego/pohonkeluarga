@@ -46,10 +46,38 @@ describe("kinship edge cases", () => {
 
   it("uses birth order for Kakak and Adik when dates are missing", () => {
     const withOrder = demoPeople.map((person) =>
-      person.id === "rina" ? { ...person, birthDate: null, birthOrder: 1 } : person.id === "budi" ? { ...person, birthDate: null, birthOrder: 2 } : person,
+      person.id === "bagas" ? { ...person, birthDate: null, birthOrder: 1 } : person.id === "aditya" ? { ...person, birthDate: null, birthOrder: 2 } : person,
     )
-    expect(kinshipFrom(index, withOrder, "budi").get("rina")).toBe("older_sibling")
-    expect(kinshipFrom(index, withOrder, "rina").get("budi")).toBe("younger_sibling")
+    expect(kinshipFrom(index, withOrder, "aditya").get("bagas")).toBe("older_sibling")
+    expect(kinshipFrom(index, withOrder, "bagas").get("aditya")).toBe("younger_sibling")
+  })
+
+  it("ignores birth order between half-siblings", () => {
+    const halves = indexFamily(
+      [
+        { id: "l1", parentId: "dad", childId: "x", kind: "biological" },
+        { id: "l2", parentId: "first", childId: "x", kind: "biological" },
+        { id: "l3", parentId: "dad", childId: "y", kind: "biological" },
+        { id: "l4", parentId: "second", childId: "y", kind: "biological" },
+      ],
+      [],
+    )
+    const people = [
+      { id: "dad", gender: "male", birthDate: null },
+      { id: "first", gender: "female", birthDate: null },
+      { id: "second", gender: "female", birthDate: null },
+      { id: "x", gender: "male", birthDate: null, birthOrder: 2 },
+      { id: "y", gender: "female", birthDate: null, birthOrder: 1 },
+    ]
+    // Seayah, never Kakak from y's birth order 1.
+    expect(kinshipFrom(halves, people, "x").get("y")).toBe("half_sibling_paternal")
+  })
+
+  it("agrees with the sort when only one sibling has a birth order", () => {
+    const people = demoPeople.map((person) =>
+      person.id === "bagas" ? { ...person, birthDate: "2015", birthOrder: null } : person.id === "aditya" ? { ...person, birthDate: "2018", birthOrder: 1 } : person,
+    )
+    expect(kinshipFrom(index, people, "aditya").get("bagas")).toBe("older_sibling")
   })
 
   it("names a sibling through one shared father as seayah", () => {
