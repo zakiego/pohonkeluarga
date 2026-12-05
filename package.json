@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @pohonkeluarga/app dev",
-    "build": "pnpm --filter @pohonkeluarga/app build",
+    "build": "bash scripts/build.sh",
     "typecheck": "pnpm --filter @pohonkeluarga/app typecheck",
     "test": "pnpm --filter @pohonkeluarga/app test",
     "site:dev": "pnpm --filter @pohonkeluarga/site dev",
