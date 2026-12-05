@@ -22,9 +22,9 @@ type View = { x: number; y: number; scale: number }
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 1.6
-// How much speed a fling keeps each millisecond. 0.995 coasts a fast flick
-// about 400px, close to a phone's own scroll.
-const FRICTION = 0.995
+// How much speed a fling keeps each millisecond. 0.996 coasts a fast flick
+// (2px per ms) about 500px, a little short of iOS scrolling (0.998).
+const FRICTION = 0.996
 const MAX_SPEED = 4
 // How far a finger can wobble on a tap before the press becomes a drag.
 const TAP_SLOP = 5
