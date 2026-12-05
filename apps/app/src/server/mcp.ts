@@ -7,6 +7,7 @@ import { z } from "zod"
 import { translate } from "@/i18n/format"
 import { childIds, indexFamily, parentIds, partnerIds, siblingIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
+import { compareBirth } from "@/lib/person"
 import { AppError, treeAccessFor } from "./access"
 import type { SessionUser } from "./auth"
 import { getDb } from "./db/client"
@@ -54,6 +55,14 @@ const personPatch = z.object({
   nickname: z.string().nullable().optional().describe("Deprecated: use nicknames. A single nickname, kept as a one-item list."),
   gender: z.enum(["male", "female", "unknown"]).optional(),
   birth_date: optionalDate,
+  birth_order: z
+    .number()
+    .int()
+    .min(1)
+    .max(99)
+    .nullable()
+    .optional()
+    .describe("Their place among their siblings, 1 for the eldest. Use it when birth dates aren't known; it wins over dates when sorting siblings. null clears it."),
   birth_place: z.string().nullable().optional(),
   deceased: z.boolean().optional(),
   death_date: optionalDate,
@@ -77,6 +86,7 @@ function toFields(patch: Patch, base?: people.PersonFields) {
     nicknames: patchNicknames(patch, base),
     gender: patch.gender ?? base?.gender ?? "unknown",
     birthDate: patch.birth_date !== undefined ? patch.birth_date : base?.birthDate,
+    birthOrder: patch.birth_order !== undefined ? patch.birth_order : base?.birthOrder,
     birthPlace: patch.birth_place !== undefined ? patch.birth_place : base?.birthPlace,
     deceased: patch.deceased ?? base?.deceased ?? false,
     deathDate: patch.death_date !== undefined ? patch.death_date : base?.deathDate,
@@ -156,7 +166,7 @@ const tools: Tool[] = [
   {
     name: "get_person",
     description:
-      "Read one person with their parents, partners, children and siblings. Each relative carries how they're related to this person, in English and Indonesian.",
+      "Read one person with their parents, partners, children and siblings. Each relative carries how they're related to this person, in English and Indonesian. Children and siblings come eldest first.",
     input: z.object({ tree_id: id, person_id: id }),
     readOnly: true,
     run: async (user, args: { tree_id: string; person_id: string }) => {
@@ -165,6 +175,7 @@ const tools: Tool[] = [
       if (!me) throw new AppError("not_found")
       const kin = kinshipFrom(index, data.people, me.id)
       const byId = new Map(data.people.map((p) => [p.id, p]))
+      const byBirth = (a: string, b: string) => compareBirth(byId.get(a)!, byId.get(b)!)
       const relatives = (ids: string[]) =>
         ids.flatMap((rid) => {
           const p = byId.get(rid)
@@ -180,8 +191,8 @@ const tools: Tool[] = [
         person: me,
         parents: relatives(parentIds(index, me.id)),
         partners,
-        children: relatives(childIds(index, me.id)),
-        siblings: relatives(siblingIds(index, me.id)),
+        children: relatives(childIds(index, me.id).sort(byBirth)),
+        siblings: relatives(siblingIds(index, me.id, byBirth)),
       }
     },
   },
