@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { formatPartialDate, isPartialDate, parsePartialDate, yearsBetween } from "./partial-date"
+import {
+  formatPartialDate,
+  isPartialDate,
+  joinPartialDate,
+  parsePartialDate,
+  partialDateProblem,
+  yearsBetween,
+} from "./partial-date"
 
 describe("partial dates", () => {
   it("parses year, month and day precision", () => {
@@ -26,5 +33,28 @@ describe("partial dates", () => {
     expect(yearsBetween("1950-08-17", "2026-08-16")).toBe(75)
     expect(yearsBetween("1950-08-17", "2026-08-17")).toBe(76)
     expect(yearsBetween("1950", "2026-12-05")).toBeNull()
+  })
+})
+
+describe("joining day, month and year fields", () => {
+  it("keeps only the parts that are filled", () => {
+    expect(joinPartialDate({ day: "", month: "", year: "" })).toBeNull()
+    expect(joinPartialDate({ day: "", month: "", year: "1950" })).toBe("1950")
+    expect(joinPartialDate({ day: "", month: "8", year: "1950" })).toBe("1950-08")
+    expect(joinPartialDate({ day: "7", month: "8", year: "1950" })).toBe("1950-08-07")
+  })
+
+  it("leaves gaps in so the date fails the check", () => {
+    expect(isPartialDate(joinPartialDate({ day: "17", month: "", year: "1950" })!)).toBe(false)
+    expect(isPartialDate(joinPartialDate({ day: "", month: "8", year: "" })!)).toBe(false)
+  })
+
+  it("names what's wrong", () => {
+    expect(partialDateProblem(null)).toBeNull()
+    expect(partialDateProblem("1950-08-17")).toBeNull()
+    expect(partialDateProblem("195")).toBe("dateYear")
+    expect(partialDateProblem("-08")).toBe("dateYear")
+    expect(partialDateProblem("1950--17")).toBe("dateMonth")
+    expect(partialDateProblem("2023-02-30")).toBe("dateDay")
   })
 })

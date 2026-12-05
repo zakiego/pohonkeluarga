@@ -49,3 +49,21 @@ export function yearsBetween(from: string | null | undefined, to: string | null 
 export function todayPartial(now = new Date()): string {
   return now.toISOString().slice(0, 10)
 }
+
+// Back to the stored "YYYY", "YYYY-MM" or "YYYY-MM-DD". A gap in the middle
+// ("1950--17") or a missing year stays in the string on purpose, so the form's
+// isPartialDate check flags it instead of silently dropping the day.
+export function joinPartialDate({ day, month, year }: { day: string; month: string; year: string }): string | null {
+  if (!day && !month && !year) return null
+  const pad = (part: string) => (part ? part.padStart(2, "0") : "")
+  return [year, pad(month), pad(day)].join("-").replace(/-+$/, "")
+}
+
+// What's wrong with a joined date, as a message key, or null when it's fine.
+export function partialDateProblem(value: string | null): "dateYear" | "dateMonth" | "dateDay" | null {
+  if (!value || isPartialDate(value)) return null
+  const [year = "", month = "", day = ""] = value.split("-")
+  if (!/^\d{4}$/.test(year)) return "dateYear"
+  if (day && !month) return "dateMonth"
+  return "dateDay"
+}
