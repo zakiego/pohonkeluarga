@@ -395,6 +395,24 @@ export function TreeCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // The canvas has its own zoom, so the page must not pinch-zoom while it's on
+  // screen. A pinch that starts on the header or the zoom buttons would zoom
+  // the page, push the header and controls out of view, and leave only the
+  // canvas, which swallows every gesture, so there's no way to pinch back out.
+  // touch-action on the root covers Chrome and modern Safari; gesturestart is
+  // WebKit's own pinch event and catches the rest of iOS.
+  useEffect(() => {
+    const root = document.documentElement
+    const previous = root.style.touchAction
+    root.style.touchAction = "pan-x pan-y"
+    const stopPinch = (event: Event) => event.preventDefault()
+    document.addEventListener("gesturestart", stopPinch, { passive: false })
+    return () => {
+      root.style.touchAction = previous
+      document.removeEventListener("gesturestart", stopPinch)
+    }
+  }, [])
+
   // Center on the focus before paint, so the canvas never flashes at the origin.
   const firstCenter = useRef(true)
   useLayoutEffect(() => {
