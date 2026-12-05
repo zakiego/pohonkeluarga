@@ -72,6 +72,13 @@ const personPatch = z.object({
 
 type Patch = z.infer<typeof personPatch>
 
+type AddRelation = {
+  type: "parent" | "child" | "partner"
+  person_id: string
+  kind?: "biological" | "adopted" | "step"
+  end_reason?: "divorced" | "widowed"
+}
+
 // nicknames wins when both are sent; the old nickname string still works as a
 // one-item list.
 function patchNicknames(patch: Patch, base?: people.PersonFields): string[] | undefined {
@@ -166,7 +173,7 @@ const tools: Tool[] = [
   {
     name: "get_person",
     description:
-      "Read one person with their parents, partners, children and siblings. Each relative carries how they're related to this person, in English and Indonesian. Children and siblings come eldest first.",
+      "Read one person with their parents, partners, children and siblings. Each relative carries how they're related to this person, in English and Indonesian. Children and siblings come eldest first. Parents and children carry the link kind (biological, adopted, step), partners the marriage dates.",
     input: z.object({ tree_id: id, person_id: id }),
     readOnly: true,
     run: async (user, args: { tree_id: string; person_id: string }) => {
@@ -189,9 +196,15 @@ const tools: Tool[] = [
       })
       return {
         person: me,
-        parents: relatives(parentIds(index, me.id)),
+        parents: relatives(parentIds(index, me.id)).map((p) => ({
+          ...p,
+          kind: (index.parentsOf.get(me.id) ?? []).find((l) => l.parentId === p.id)?.kind ?? "biological",
+        })),
         partners,
-        children: relatives(childIds(index, me.id).sort(byBirth)),
+        children: relatives(childIds(index, me.id).sort(byBirth)).map((c) => ({
+          ...c,
+          kind: (index.childrenOf.get(me.id) ?? []).find((l) => l.childId === c.id)?.kind ?? "biological",
+        })),
         siblings: relatives(siblingIds(index, me.id, byBirth)),
       }
     },
@@ -217,12 +230,24 @@ const tools: Tool[] = [
     input: personPatch.extend({
       tree_id: id,
       name: z.string().min(1),
-      relation: z.object({ type: z.enum(["parent", "child", "partner"]), person_id: id }).optional(),
+      relation: z
+        .object({
+          type: z.enum(["parent", "child", "partner"]),
+          person_id: id,
+          kind: z.enum(["biological", "adopted", "step"]).optional().describe("For parent or child. Defaults to biological"),
+          end_reason: z.enum(["divorced", "widowed"]).optional().describe("For partner, when the marriage has ended"),
+        })
+        .optional(),
     }),
     readOnly: false,
-    run: async (user, args: Patch & { tree_id: string; name: string; relation?: { type: "parent" | "child" | "partner"; person_id: string } }) => {
+    run: async (user, args: Patch & { tree_id: string; name: string; relation?: AddRelation }) => {
       const access = await treeAccessFor(user, args.tree_id, "editor")
-      const relation = args.relation && { type: args.relation.type, personId: args.relation.person_id }
+      const relation = args.relation && {
+        type: args.relation.type,
+        personId: args.relation.person_id,
+        kind: args.relation.kind,
+        endReason: args.relation.end_reason,
+      }
       return people.createPerson(access, args.tree_id, toFields(args), relation)
     },
   },
@@ -250,8 +275,22 @@ const tools: Tool[] = [
     },
   },
   {
+    name: "update_parent_link",
+    description:
+      "Change how a parent is linked to a child: biological, adopted or step. Making it biological runs the same checks as link_parent. Needs editor access.",
+    input: z.object({ tree_id: id, parent_id: id, child_id: id, kind: z.enum(["biological", "adopted", "step"]) }),
+    readOnly: false,
+    run: async (user, args: { tree_id: string; parent_id: string; child_id: string; kind: "biological" | "adopted" | "step" }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const link = await people.findParentLink(access, args.tree_id, args.parent_id, args.child_id)
+      await people.updateParentLink(access, args.tree_id, link.id, args.kind)
+      return { ok: true, kind: args.kind }
+    },
+  },
+  {
     name: "link_partners",
-    description: "Record that two people are or were partners (married). Needs editor access.",
+    description:
+      "Record that two people are or were partners (married). A parent, grandparent, child or sibling can't be a partner; cousins can. Needs editor access.",
     input: z.object({
       tree_id: id,
       person_id: id,
