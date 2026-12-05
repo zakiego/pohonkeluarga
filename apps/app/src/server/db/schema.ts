@@ -136,7 +136,8 @@ export const person = sqliteTable(
       .notNull()
       .references(() => tree.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    nickname: text("nickname"),
+    // What family calls them, most used first. The first one shows on the tree.
+    nicknames: text("nicknames", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     gender: text("gender", { enum: genders }).notNull().default("unknown"),
     // Partial dates: "1950", "1950-08" or "1950-08-17" (see lib/partial-date.ts).
     birthDate: text("birth_date"),

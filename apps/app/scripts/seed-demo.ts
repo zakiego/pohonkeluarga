@@ -31,7 +31,7 @@ for (const p of demoPeople) {
   const { id } = (await call("add_person", {
     tree_id: treeId,
     name: p.name,
-    nickname: p.nickname,
+    nicknames: p.nicknames,
     gender: p.gender,
     birth_date: p.birthDate ?? undefined,
     birth_place: p.birthPlace,

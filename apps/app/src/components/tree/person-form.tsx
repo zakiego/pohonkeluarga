@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useT } from "@/i18n/context"
+import { NicknameInput } from "./nickname-input"
 import { isPartialDate } from "@/lib/partial-date"
 import type { PersonView } from "@/lib/person"
 
@@ -14,7 +15,7 @@ export type PersonFormValues = Omit<PersonView, "id" | "photoKey">
 
 const empty: PersonFormValues = {
   name: "",
-  nickname: null,
+  nicknames: [],
   gender: "unknown",
   birthDate: null,
   birthPlace: null,
@@ -37,7 +38,7 @@ export function PersonForm({
   const [values, setValues] = useState<PersonFormValues>({ ...empty, ...initial })
   const [pending, setPending] = useState(false)
   const set = <K extends keyof PersonFormValues>(key: K, value: PersonFormValues[K]) => setValues((v) => ({ ...v, [key]: value }))
-  const text = (key: "nickname" | "birthDate" | "birthPlace" | "deathDate" | "deathPlace" | "notes") => ({
+  const text = (key: "birthDate" | "birthPlace" | "deathDate" | "deathPlace" | "notes") => ({
     value: values[key] ?? "",
     onChange: (e: { target: { value: string } }) => set(key, e.target.value || null),
   })
@@ -71,8 +72,9 @@ export function PersonForm({
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field>
-            <FieldLabel htmlFor="person-nickname">{t("person.nickname")}</FieldLabel>
-            <Input id="person-nickname" maxLength={60} {...text("nickname")} />
+            <FieldLabel htmlFor="person-nickname">{t("person.nicknames")}</FieldLabel>
+            <NicknameInput id="person-nickname" value={values.nicknames} onChange={(next) => set("nicknames", next)} />
+            <FieldDescription>{t("person.nicknameHint")}</FieldDescription>
           </Field>
           <FieldSet>
             <FieldLegend variant="label">{t("person.gender")}</FieldLegend>

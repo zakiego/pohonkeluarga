@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
-import { birthYear, lifespan } from "@/lib/person"
+import { birthYear, lifespan, shortName } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 
@@ -553,7 +553,7 @@ export function TreeCanvas({
               >
                 <PersonAvatar person={person} className="size-8 text-xs" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] leading-tight font-medium">{person.nickname ?? person.name}</span>
+                  <span className="block truncate text-[13px] leading-tight font-medium">{shortName(person)}</span>
                   <span className="block truncate text-xs leading-tight text-muted-foreground">
                     {[label, lifespan(person)].filter(Boolean).join(" · ")}
                   </span>

@@ -15,6 +15,27 @@
       "when": 1796455179547,
       "tag": "0001_api_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796468430997,
+      "tag": "0002_nicknames",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796468437743,
+      "tag": "0003_copy_nickname_to_nicknames",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796468438236,
+      "tag": "0004_drop_nickname",
+      "breakpoints": true
     }
   ]
 }

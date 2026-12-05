@@ -2,7 +2,7 @@
 // carries one JSON-RPC message and gets one JSON answer. It speaks only the
 // parts of the protocol an agent needs for tools (initialize, ping,
 // tools/list, tools/call), with no SDK dependency.
-import { count, eq, inArray, sql } from "drizzle-orm"
+import { count, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { translate } from "@/i18n/format"
 import { childIds, indexFamily, parentIds, partnerIds, siblingIds } from "@/lib/family"
@@ -40,7 +40,11 @@ async function loadTree(user: SessionUser, treeId: string, min: "viewer" | "edit
 
 const personPatch = z.object({
   name: z.string().optional(),
-  nickname: z.string().nullable().optional(),
+  nicknames: z
+    .array(z.string())
+    .optional()
+    .describe("Every nickname, main one first. Replaces the whole list; pass [] to clear it."),
+  nickname: z.string().nullable().optional().describe("Deprecated: use nicknames. A single nickname, kept as a one-item list."),
   gender: z.enum(["male", "female", "unknown"]).optional(),
   birth_date: optionalDate,
   birth_place: z.string().nullable().optional(),
@@ -52,10 +56,18 @@ const personPatch = z.object({
 
 type Patch = z.infer<typeof personPatch>
 
+// nicknames wins when both are sent; the old nickname string still works as a
+// one-item list.
+function patchNicknames(patch: Patch, base?: people.PersonFields): string[] | undefined {
+  if (patch.nicknames !== undefined) return patch.nicknames
+  if (patch.nickname !== undefined) return patch.nickname ? [patch.nickname] : []
+  return base?.nicknames
+}
+
 function toFields(patch: Patch, base?: people.PersonFields) {
   return people.personFields.parse({
     name: patch.name ?? base?.name,
-    nickname: patch.nickname !== undefined ? patch.nickname : base?.nickname,
+    nicknames: patchNicknames(patch, base),
     gender: patch.gender ?? base?.gender ?? "unknown",
     birthDate: patch.birth_date !== undefined ? patch.birth_date : base?.birthDate,
     birthPlace: patch.birth_place !== undefined ? patch.birth_place : base?.birthPlace,
@@ -111,23 +123,17 @@ const tools: Tool[] = [
   },
   {
     name: "find_people",
-    description: "Search people by name or nickname across your trees, or in one tree.",
+    description: "Search people by name or any of their nicknames across your trees, or in one tree.",
     input: z.object({ query: z.string().min(1), tree_id: id.optional() }),
     readOnly: true,
     run: async (user, args: { query: string; tree_id?: string }) => {
       const db = await getDb()
       const memberships = await db.query.treeMember.findMany({ where: eq(treeMember.userId, user.id) })
       const treeIds = memberships.map((m) => m.treeId).filter((t) => !args.tree_id || t === args.tree_id)
-      if (treeIds.length === 0) return { people: [] }
-      const q = `%${args.query.toLowerCase()}%`
-      const rows = await db
-        .select({ id: person.id, tree_id: person.treeId, name: person.name, nickname: person.nickname, birth_date: person.birthDate })
-        .from(person)
-        .where(
-          sql`${inArray(person.treeId, treeIds)} and (lower(${person.name}) like ${q} or lower(coalesce(${person.nickname}, '')) like ${q})`,
-        )
-        .limit(50)
-      return { people: rows }
+      const rows = await people.findPeople(db, treeIds, args.query)
+      return {
+        people: rows.map((r) => ({ id: r.id, tree_id: r.treeId, name: r.name, nicknames: r.nicknames, birth_date: r.birthDate })),
+      }
     },
   },
   {
