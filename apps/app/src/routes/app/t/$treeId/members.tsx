@@ -192,14 +192,14 @@ function MembersPage() {
                 <AvatarFallback className="text-xs font-semibold">{initials(member.name)}</AvatarFallback>
               </Avatar>
             </ItemMedia>
-            <ItemContent className="min-w-0">
-              <ItemTitle className="max-w-full truncate">
-                {member.name}
-                {member.userId === data.me && <span className="font-normal text-muted-foreground">({t("sharing.you")})</span>}
+            <ItemContent className="min-w-0 basis-40">
+              <ItemTitle className="max-w-full">
+                <span className="truncate">{member.name}</span>
+                {member.userId === data.me && <span className="shrink-0 font-normal text-muted-foreground">({t("sharing.you")})</span>}
               </ItemTitle>
               <ItemDescription className="truncate">{member.email}</ItemDescription>
             </ItemContent>
-            <ItemActions>
+            <ItemActions className="ml-auto">
               {isOwner ? (
                 <RoleSelect
                   value={member.role}
@@ -228,13 +228,13 @@ function MembersPage() {
         ))}
         {data.invites.map((invite) => (
           <Item key={invite.id} variant="outline" className="border-dashed">
-            <ItemContent className="min-w-0">
+            <ItemContent className="min-w-0 basis-40">
               <ItemTitle className="max-w-full truncate">{invite.email}</ItemTitle>
               <ItemDescription>
                 {t("sharing.pending")} · {t(`roles.${invite.role}`)}
               </ItemDescription>
             </ItemContent>
-            <ItemActions>
+            <ItemActions className="ml-auto">
               <Button variant="ghost" size="sm" onClick={() => void run(() => revokeInvite({ data: { treeId, inviteId: invite.id } }))}>
                 {t("sharing.revoke")}
               </Button>
