@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 
-// The hero: a small family on the app's canvas. Every few seconds the tree is
+// The hero: a small family on the app's canvas, in the app's light colors. Every few seconds the tree is
 // seen from someone else, and every card renames itself (Ayah becomes Paman,
 // Adik becomes Sepupu), which is the app's own idea. The names are made up.
 
@@ -127,20 +127,20 @@ function Canvas({ layout, focus, className }: { layout: Layout; focus: Id; class
     <svg viewBox={`0 0 ${layout.width} ${layout.height}`} className={className} role="img" aria-label={`A family tree seen from ${NAMES[focus]}`}>
       <defs>
         <pattern id={`dots-${layout.width}`} width="20" height="20" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" fill="rgb(255 255 255 / 0.09)" />
+          <circle cx="1" cy="1" r="1" fill="rgb(0 0 0 / 0.13)" />
         </pattern>
       </defs>
       <rect width={layout.width} height={layout.height} fill={`url(#dots-${layout.width})`} />
       {layout.partnerLines.map(([x1, x2, y], i) => (
-        <path key={`p${i}`} d={`M${x1} ${y}H${x2}`} stroke="rgb(255 255 255 / 0.2)" strokeWidth="1.5" />
+        <path key={`p${i}`} d={`M${x1} ${y}H${x2}`} stroke="rgb(0 0 0 / 0.28)" strokeWidth="1.5" />
       ))}
       {layout.curves.map((c, i) => (
         <path
           key={`c${i}`}
           d={curve(c)}
           fill="none"
-          stroke="#4cb782"
-          strokeOpacity="0.8"
+          stroke="#2f7a5b"
+          strokeOpacity="0.85"
           strokeWidth="2"
           strokeLinecap="round"
           pathLength={1}
@@ -150,10 +150,10 @@ function Canvas({ layout, focus, className }: { layout: Layout; focus: Id; class
       ))}
       {layout.knots.map(([x, y], i) => (
         <g key={`k${i}`} transform={`translate(${x} ${y})`}>
-          <circle r="9" fill="#141516" stroke="rgb(255 255 255 / 0.18)" />
+          <circle r="9" fill="#ffffff" stroke="rgb(0 0 0 / 0.14)" />
           <path
             d="M0 3.6C-2.6 1.7-4.2 0.2-4.2-1.5a2.1 2.1 0 0 1 4.2-0.6a2.1 2.1 0 0 1 4.2 0.6C4.2 0.2 2.6 1.7 0 3.6Z"
-            fill="#8a8f98"
+            fill="#737373"
           />
         </g>
       ))}
@@ -166,23 +166,23 @@ function Canvas({ layout, focus, className }: { layout: Layout; focus: Id; class
               width={layout.cardW}
               height={CARD_H}
               rx="12"
-              fill="#141516"
-              stroke={isFocus ? "#4cb782" : "rgb(255 255 255 / 0.1)"}
+              fill="#ffffff"
+              stroke={isFocus ? "#2f7a5b" : "rgb(0 0 0 / 0.1)"}
               strokeWidth={isFocus ? 2 : 1}
               className="fs-card"
             />
-            <circle cx="24" cy="24" r="14" fill={`oklch(0.33 0.05 ${HUES[id]})`} />
-            <text x="24" y="28.5" textAnchor="middle" fontSize="11" fontWeight="600" fill={`oklch(0.9 0.05 ${HUES[id]})`}>
+            <circle cx="24" cy="24" r="14" fill={`oklch(0.93 0.045 ${HUES[id]})`} />
+            <text x="24" y="28.5" textAnchor="middle" fontSize="11" fontWeight="600" fill={`oklch(0.38 0.08 ${HUES[id]})`}>
               {NAMES[id]
                 .split(" ")
                 .map((w) => w[0])
                 .join("")
                 .slice(0, 2)}
             </text>
-            <text x="46" y="21" fontSize="13" fontWeight="510" fill="#f7f8f8">
+            <text x="46" y="21" fontSize="13" fontWeight="550" fill="#171717">
               {NAMES[id]}
             </text>
-            <text key={`${focus}-${id}`} x="46" y="37" fontSize="11.5" fill={isFocus ? "#4cb782" : "#8a8f98"} className="fs-label">
+            <text key={`${focus}-${id}`} x="46" y="37" fontSize="11.5" fill={isFocus ? "#2f7a5b" : "#6b6b6b"} className="fs-label">
               {label}
             </text>
           </g>
@@ -198,13 +198,18 @@ export function FamilyStage() {
   const [running, setRunning] = useState(false)
   // The reader can stop the loop (WCAG 2.2.2); it then holds on the current view.
   const [paused, setPaused] = useState(false)
+  // With reduced motion nothing plays, so there's nothing to pause.
+  const [reduced, setReduced] = useState(false)
 
   // Runs only while the stage is on screen, the tab is visible and the reader
   // allows motion. Otherwise it holds on the first view.
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)")
     let visible = false
-    const update = () => setRunning(visible && !document.hidden && !reduce.matches)
+    const update = () => {
+      setReduced(reduce.matches)
+      setRunning(visible && !document.hidden && !reduce.matches)
+    }
     const observer = new IntersectionObserver(([entry]) => {
       visible = Boolean(entry?.isIntersecting)
       update()
@@ -236,9 +241,11 @@ export function FamilyStage() {
       <div className="fs-caption">
         <span className="fs-wide-inline">Seen from {NAMES[wideFocus]}</span>
         <span className="fs-narrow-inline">Seen from {NAMES[narrowFocus]}</span>
-        <button type="button" className="fs-toggle" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
-          {paused ? "Play" : "Pause"}
-        </button>
+        {!reduced && (
+          <button type="button" className="fs-toggle" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+            Pause
+          </button>
+        )}
       </div>
     </div>
   )

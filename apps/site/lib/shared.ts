@@ -6,7 +6,7 @@ export const githubUrl = "https://github.com/zakiego/pohonkeluarga"
 export const siteDescription =
   "A self-hosted family tree your whole family keeps together. Draw everyone on one canvas, name relatives the Indonesian way, share it with roles, and let agents help over MCP."
 export const siteImage = {
-  url: "/og.png?v=1",
+  url: "/og.png?v=2",
   width: 1200,
   height: 630,
   alt: "Pohon Keluarga: a family tree your whole family keeps together",

@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ImageResponse } from "next/og"
 
-// Social cards, 1200 x 630, in the landing's dark tokens (after Linear, see
-// components/landing/landing.css): light text on #08090a, Geist for words,
+// Social cards, 1200 x 630, in the landing's bright colors
+// (components/landing/home.css): dark text on the light page, Geist for words,
 // Geist Mono for the domain. Satori can't read CSS variables, so the values
 // are copied here.
-const INK = "#08090a" // page
-const PAPER = "#f7f8f8" // text, and the mark's tile
-const MUTED = "#8a8f98" // dim text
-const RULE = "#23252a" // line
+const INK = "#f6f6f4" // page
+const PAPER = "#171717" // text
+const MUTED = "#5f5f5f" // dim text
+const RULE = "#e2e2df" // line
 
 export const ogSize = { width: 1200, height: 630 }
 

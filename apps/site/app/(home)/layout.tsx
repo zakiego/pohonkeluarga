@@ -1,65 +1,66 @@
 import type { Viewport } from "next"
 import Link from "next/link"
-import "@/components/landing/landing.css"
-import { inter } from "@/lib/landing-fonts"
+import "@/components/landing/home.css"
 import { BrandMark } from "@/lib/layout.shared"
 import { appName, githubUrl } from "@/lib/shared"
 
-// The landing page: always dark, after Linear (see
-// components/landing/landing.css). The docs keep fumadocs' own chrome.
+// The landing page: bright, in the app's own colors (components/landing/home.css).
+// The docs keep fumadocs' own chrome.
 export const viewport: Viewport = {
-  themeColor: "#08090a",
-  colorScheme: "dark",
+  themeColor: "#f6f6f4",
+  colorScheme: "light",
 }
-
-const GITHUB_URL = githubUrl
 
 const FOOTER_LINKS = [
   { href: "/docs", text: "Docs" },
   { href: "/docs/changelog", text: "Changelog" },
-  { href: GITHUB_URL, text: "GitHub", external: true },
+  { href: githubUrl, text: "GitHub", external: true },
   { href: "/llms.txt", text: "llms.txt" },
 ]
 
 export default function Layout({ children }: LayoutProps<"/">) {
   return (
-    <div className={`${inter.variable} dark lp-root`}>
-      <a href="#main" className="lp-skip">
+    <div className="hp-root">
+      <a href="#main" className="hp-skip">
         Skip to content
       </a>
-      <header className="lp-header">
-        <div className="lp-header-in">
-          <Link href="/" className="lp-brand">
+      <header className="hp-header">
+        <div className="hp-wrap hp-header-in">
+          <Link href="/" className="hp-brand">
             <BrandMark />
             {appName}
           </Link>
-          <nav aria-label="Main" className="lp-navs">
-            <Link href="/docs" className="lp-nav">
+          <nav aria-label="Main" className="contents">
+            <Link href="/docs" className="hp-nav">
               Docs
             </Link>
-            <a href={GITHUB_URL} className="lp-nav lp-nav-out">
+            <a href={githubUrl} className="hp-nav hp-nav-out">
               GitHub <span aria-hidden="true">↗</span>
             </a>
             {/* The app is on the same host, not a page of this site, so it's
                 a plain link with no client-side routing. */}
-            <a href="/app" className="lp-nav">
+            <a href="/app" className="hp-btn hp-btn-primary">
               Open the app
             </a>
           </nav>
         </div>
       </header>
       {children}
-      <footer className="lp-footer">
+      <footer className="hp-wrap hp-footer">
         <p>
           <span className="font-mono">pohonkeluarga.zakiego.com</span>
           <span aria-hidden="true"> · </span>
-          built by <a href="https://zakiego.com">Zakiego</a>
+          built by{" "}<a href="https://zakiego.com">Zakiego</a>
         </p>
         <nav aria-label="Footer">
           {FOOTER_LINKS.map((l) =>
             l.external ? (
               <a key={l.href} href={l.href}>
                 {l.text} <span aria-hidden="true">↗</span>
+              </a>
+            ) : l.href.endsWith(".txt") ? (
+              <a key={l.href} href={l.href}>
+                {l.text}
               </a>
             ) : (
               <Link key={l.href} href={l.href}>

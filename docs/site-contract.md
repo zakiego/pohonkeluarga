@@ -12,9 +12,10 @@ The default genealogy page is beige paper, a green leafy tree illustration, smil
 
 ## Landing page shape
 
-- Hero: the Experimental tag, "A family tree your whole family keeps together", one line about kinship labels, Read the docs and Open the app, then the family stage.
-- One middle section, "One tree for the whole family", with three cards: the canvas, sharing, agents. Each links to its docs page.
-- Closing: "Start your family tree", Read the docs and Host it yourself.
+- Hero, centered: the Experimental tag, "A family tree your whole family keeps together", one line about kinship labels, Open the app and Read the docs, then the family stage in a white app window with kinship words floating around it.
+- "One person with a different name from every seat": the same card (Hasan) seen from three relatives.
+- "One tree for the whole family": three cards (the canvas, sharing, agents), each linking to its docs page.
+- Closing in a light green band: "Start your family tree", Open the app and Host it yourself.
 
 ## Content rules
 
@@ -23,8 +24,8 @@ The default genealogy page is beige paper, a green leafy tree illustration, smil
 
 ## Look
 
-- The shared dark frame. The stage uses the app's green for lines and the center ring, and the app's avatar hues.
-- The closing ornament is the family's lines drawn huge, not rings.
+- Bright, not the shared dark frame (the maintainer's call, 2026-12-05): the app's soft gray canvas with a dot grid, white cards with hairline rings, the app's green as the one accent, and the app's avatar hues.
+- Social cards use the same bright colors.
 
 ## Docs
 
