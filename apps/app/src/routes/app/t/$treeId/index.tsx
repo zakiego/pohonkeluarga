@@ -21,6 +21,7 @@ import {
   updatePerson,
 } from "@/functions/people"
 import { setRootPerson } from "@/functions/trees"
+import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
 import type { PersonView } from "@/lib/person"
@@ -32,7 +33,17 @@ export const Route = createFileRoute("/app/t/$treeId/")({
 })
 
 function TreePage() {
-  const data = Route.useLoaderData()
+  const loaded = Route.useLoaderData()
+  const data = useDevFixture(loaded, (fixtures, mode) => {
+    const fixture = fixtures.fixtureTree(mode)
+    return {
+      ...loaded,
+      tree: { ...loaded.tree, name: fixture.treeName, rootPersonId: null },
+      people: fixture.people as unknown as typeof loaded.people,
+      links: fixture.links as typeof loaded.links,
+      partnerships: fixture.partnerships as typeof loaded.partnerships,
+    }
+  })
   const { treeId } = Route.useParams()
   const { t } = useT()
   const router = useRouter()
@@ -65,6 +76,7 @@ function TreePage() {
 
   return (
     <main className="relative flex min-h-0 flex-1 flex-col">
+      <DevDataToggle />
       <div className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
         <h1 className="min-w-0 truncate text-sm font-semibold">{data.tree.name}</h1>
         <span className="hidden text-sm text-muted-foreground sm:inline">· {t("trees.people", { count: family.people.length })}</span>

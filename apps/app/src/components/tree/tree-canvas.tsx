@@ -105,26 +105,54 @@ export function layoutTree(family: Family, rootId: string) {
       xs.set(id, x)
       placed.push({ id, x, y, depth })
     })
+    // How many cards apart two people sit: 1 means side by side.
+    const apart = (other: string) => Math.abs(order.indexOf(other) - order.indexOf(unit.id))
     for (const partner of unit.partners) {
       const a = xs.get(unit.id)!
       const b = xs.get(partner)!
-      const [l, r] = a < b ? [a + CARD_W, b] : [b + CARD_W, a]
       const link = (family.index.partnersOf.get(unit.id) ?? []).find(
         (p) => p.personAId === partner || p.personBId === partner,
       )
-      lines.push({ d: `M${l} ${y + CARD_H / 2}H${r}`, kind: "partner" })
-      knots.push({ x: (l + r) / 2, y: y + CARD_H / 2, ended: link?.endReason === "divorced" })
+      const ended = link?.endReason === "divorced"
+      if (apart(partner) === 1) {
+        const [l, r] = a < b ? [a + CARD_W, b] : [b + CARD_W, a]
+        lines.push({ d: `M${l} ${y + CARD_H / 2}H${r}`, kind: "partner" })
+        knots.push({ x: (l + r) / 2, y: y + CARD_H / 2, ended })
+      } else {
+        // A third or fourth partner sits past another card. A straight line
+        // would put the heart between two people who aren't partners, so the
+        // link arcs over the cards in between, higher the further it reaches.
+        const [from, to] = a < b ? [a + CARD_W * 0.75, b + CARD_W * 0.25] : [a + CARD_W * 0.25, b + CARD_W * 0.75]
+        const lift = 16 + 10 * (apart(partner) - 2)
+        const control = y - lift / 0.75
+        lines.push({ d: `M${from} ${y}C${from} ${control},${to} ${control},${to} ${y}`, kind: "partner" })
+        knots.push({ x: (from + to) / 2, y: y - lift, ended })
+      }
     }
     const childWidth =
       unit.children.reduce((s, c) => s + c.unit.width, 0) + Math.max(0, unit.children.length - 1) * SIBLING_GAP
     let cursor = left + (unit.width - childWidth) / 2
     const childY = y + CARD_H + ROW_GAP
     for (const { unit: child, coParent } of unit.children) {
-      const childX = cursor + child.width / 2
+      // A child with one partner takes the line at the couple's middle. With
+      // two or more, the middle is another card or an arc, so the line lands
+      // on the child's own card, which sits second in their row.
+      const childSelf = CARD_W * (1 + child.partners.length) + PARTNER_GAP * child.partners.length
+      const childX =
+        child.partners.length >= 2
+          ? cursor + (child.width - childSelf) / 2 + CARD_W + PARTNER_GAP + CARD_W / 2
+          : cursor + child.width / 2
       const own = xs.get(unit.id)!
-      const origin = coParent
-        ? { x: (Math.min(own, xs.get(coParent)!) + Math.max(own, xs.get(coParent)!) + CARD_W) / 2, y: y + CARD_H / 2 + 10 }
-        : { x: own + CARD_W / 2, y: y + CARD_H }
+      const co = coParent ? xs.get(coParent)! : null
+      // Children of side-by-side partners hang from the gap between them.
+      // Children of a partner further along hang from that partner's card,
+      // so the line never comes out from under someone else.
+      const origin =
+        co === null
+          ? { x: own + CARD_W / 2, y: y + CARD_H }
+          : apart(coParent!) === 1
+            ? { x: (Math.min(own, co) + Math.max(own, co) + CARD_W) / 2, y: y + CARD_H / 2 + 10 }
+            : { x: co + CARD_W / 2, y: y + CARD_H }
       const kind = (family.index.parentsOf.get(child.id) ?? []).find((l) => l.parentId === unit.id)?.kind ?? "biological"
       lines.push({ d: curve(origin.x, origin.y, childX, childY), kind })
       place(child, cursor, depth + 1)
@@ -515,6 +543,7 @@ export function TreeCanvas({
                 onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onSelect(id)}
                 // Only keyboard focus moves the view; a press already sees the card.
                 onFocus={(event) => event.currentTarget.matches(":focus-visible") && revealCard(id)}
+                title={person.name}
                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
                 className={cn(
                   "absolute flex items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
