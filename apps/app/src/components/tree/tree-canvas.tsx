@@ -164,6 +164,7 @@ export function TreeCanvas({
   const motion = useRef(0)
   const glideTarget = useRef<View | null>(null)
   const settle = useRef<number | undefined>(undefined)
+  const rasterScale = useRef(1)
   const cell = useRef(0)
   const box = useRef<DOMRect | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -179,14 +180,20 @@ export function TreeCanvas({
     const content = layer.current
     const grid = dots.current
     if (!content || !grid) return
-    // will-change only while moving: it keeps a pinch smooth, and dropping it
-    // after lets the browser redraw the text sharp at the new scale.
-    content.style.willChange = "transform"
-    window.clearTimeout(settle.current)
-    settle.current = window.setTimeout(() => {
-      if (layer.current) layer.current.style.willChange = "auto"
-    }, 180)
     content.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    if (scale !== rasterScale.current) {
+      // will-change keeps a zoom from redrawing the tree every frame. Once the
+      // scale settles, dropping it for one frame redraws the text sharp. A pan
+      // never gets here, so dragging never redraws the tree.
+      window.clearTimeout(settle.current)
+      settle.current = window.setTimeout(() => {
+        const el = layer.current
+        if (!el) return
+        rasterScale.current = view.current.scale
+        el.style.willChange = "auto"
+        requestAnimationFrame(() => (el.style.willChange = ""))
+      }, 200)
+    }
     // The dot grid is one tile bigger than the view on every side and slides
     // by less than a tile, so panning never repaints it.
     const size = 22 * scale
@@ -471,7 +478,7 @@ export function TreeCanvas({
         {/* Transforms are set by paint(), never by render, so a re-render
             can't reset the view. */}
         <div ref={dots} aria-hidden className="tree-dots pointer-events-none absolute will-change-transform" />
-        <div ref={layer} className="absolute top-0 left-0 origin-top-left [backface-visibility:hidden]" style={{ width, height }}>
+        <div ref={layer} className="absolute top-0 left-0 origin-top-left will-change-transform [backface-visibility:hidden]" style={{ width, height }}>
           {Array.from({ length: depths }, (_, depth) => (
             <span
               key={depth}
