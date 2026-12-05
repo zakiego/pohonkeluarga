@@ -4,7 +4,16 @@ import { parentIds } from "@/lib/family"
 import { kinshipKey } from "@/lib/kinship"
 import type { Family } from "./family"
 
-export type BranchItem = { value: string; label: string }
+export type BranchItem = {
+  value: string
+  // The side, like "Father's side". Two fathers (birth and adoptive) get the
+  // parent's name added.
+  label: string
+  // The person at the top of the branch.
+  top: string
+  // The label, plus the top person's name when one parent has two lines up.
+  short: string
+}
 
 // A name for each branch the focus person belongs to: Father's side,
 // Mother's side, Wife's side.
@@ -20,12 +29,12 @@ export function useBranchItems(family: Family, focusId: string, branches: Branch
     return t("tree.sideOf", { relation: t(kinshipKey(kind, via.gender)) })
   }
   const sides = branches.map((b) => side(b.viaId))
-  // Two fathers (birth and adoptive) get the parent's name to tell them
-  // apart, and two lines up one parent get the name of the person on top.
+  const name = (id: string) => family.byId.get(id)!.name
   return branches.map((branch, i) => {
     const twins = branches.filter((_, j) => sides[j] === sides[i])
-    const viaTwins = twins.some((b) => b.viaId !== branch.viaId)
-    const extra = viaTwins || twins.length > 1 ? family.byId.get(viaTwins ? branch.viaId : branch.rootId)!.name : null
-    return { value: branch.rootId, label: extra ? `${sides[i]} · ${extra}` : sides[i]! }
+    const label = twins.some((b) => b.viaId !== branch.viaId) ? `${sides[i]} · ${name(branch.viaId)}` : sides[i]!
+    const top = name(branch.rootId)
+    const lines = twins.filter((b) => b.viaId === branch.viaId).length
+    return { value: branch.rootId, label, top, short: lines > 1 ? `${label} · ${top}` : label }
   })
 }

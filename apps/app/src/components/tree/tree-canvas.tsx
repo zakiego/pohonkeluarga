@@ -463,7 +463,7 @@ export function TreeCanvas({
         <div className="pointer-events-none absolute inset-x-0 top-0 flex min-w-0 gap-2 p-3 *:pointer-events-auto">{children}</div>
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-xs ring-1 ring-foreground/10">
+        <div className="pointer-events-auto flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card px-2.5 py-1.5 text-xs whitespace-nowrap text-muted-foreground shadow-xs ring-1 ring-foreground/10">
           <span className="flex items-center gap-1.5">
             <svg width="20" height="4" aria-hidden>
               <path d="M1 2H19" {...stroke("biological")} />
@@ -481,21 +481,27 @@ export function TreeCanvas({
             {t("person.partners")}
           </span>
         </div>
-        <ButtonGroup className="pointer-events-auto bg-card shadow-xs">
+        {/* Stacked like a map's zoom, so the legend keeps one line beside it on a phone. */}
+        <ButtonGroup orientation="vertical" className="pointer-events-auto bg-card shadow-xs">
           <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={t("tree.zoomOut")} onClick={() => zoom(1 / 1.25)} />}>
+            <TooltipTrigger
+              render={<Button variant="outline" size="icon" aria-label={t("tree.zoomOut")} onClick={() => zoom(1 / 1.25)} />}
+            >
               <MinusIcon />
             </TooltipTrigger>
             <TooltipContent>{t("tree.zoomOut")}</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={t("tree.zoomIn")} onClick={() => zoom(1.25)} />}>
+            <TooltipTrigger
+              render={<Button variant="outline" size="icon" aria-label={t("tree.zoomIn")} onClick={() => zoom(1.25)} />}
+            >
               <PlusIcon />
             </TooltipTrigger>
             <TooltipContent>{t("tree.zoomIn")}</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={t("tree.fit")} onClick={fit} />}>
+            <TooltipTrigger
+render={<Button variant="outline" size="icon" aria-label={t("tree.fit")} onClick={fit} />}>
               <MaximizeIcon />
             </TooltipTrigger>
             <TooltipContent>{t("tree.fit")}</TooltipContent>
