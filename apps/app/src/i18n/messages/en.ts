@@ -113,6 +113,8 @@ export const en: Messages = {
     createNew: "New person",
     search: "Search by name or nickname",
     noResults: "No one by that name or nickname",
+    copyId: "Copy ID",
+    idCopied: "ID copied",
   },
   relation: {
     removeConfirm: "Remove the link between {a} and {b}? Both people stay.",
