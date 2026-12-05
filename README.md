@@ -65,7 +65,7 @@ You need Node 24 and pnpm (the version in `package.json`).
 pnpm install
 cd apps/app && pnpm dev          # the app on http://localhost:4920/app, with a local SQLite file
 cd apps/site && pnpm dev         # the site on http://localhost:4921
-cd apps/desktop && pnpm dev      # the desktop app (MyGo), which needs Go
+cd apps/desktop && go tool mygo dev   # the desktop app (MyGo), which needs Go
 ```
 
 Before a PR:

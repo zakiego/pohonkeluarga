@@ -3,7 +3,7 @@ title: Desktop app
 description: Use Pohon Keluarga in its own window on macOS, Windows and Linux, signed in from your browser.
 ---
 
-The desktop app shows the same family trees as the web app, in its own window. It has no password form: you sign in by approving the app in a browser where you're already signed in.
+The desktop app shows your family trees in a window of its own, with the same look as the web app. It's a native app, drawn with [MyGo](https://mygo.run) rather than a web page in a frame, so it starts fast and uses little memory. It has no password form: you sign in by approving the app in a browser where you're already signed in.
 
 ## Install
 
@@ -23,9 +23,20 @@ The app updates itself. It checks for a new version after launch, and **Check fo
 2. Your browser opens the server's `/device` page. Sign in there if you aren't already.
 3. Check that the code on the page is the code in the app, then choose **Setujui** (Approve).
 
-The app opens your trees. It stays signed in for 30 days after you last used it, like a browser does. To sign out, use the account menu, or **Keluar** (Sign Out) in the app menu.
+The app opens your trees. It keeps you signed in for 30 days after you last used it, with the session in your system's credential store (the login Keychain on macOS). To sign out, use the account button at the top right, or **Keluar** (Sign Out) in the app menu.
 
 Only approve a code you started from the app yourself. Anyone who gets you to approve their code is signed in as you.
+
+## What it does
+
+- Your trees, and new ones.
+- The tree canvas, laid out by the server exactly as the web draws it: generations, partners, lines, kinship labels and the father's and mother's sides. Drag to move it, scroll or pinch to zoom.
+- The **View** menu: the side of the family, former partners, relationship labels and years.
+- The person panel, with their details and relatives. **Pusatkan di sini** (Center here) recenters the tree on them.
+- Adding people and relatives, and editing their details, when you're an editor.
+- **Anggota** (Members) opens the tree's members page in your browser.
+
+The app speaks Indonesian or English, picked from your system's languages the way the web picks from your browser's.
 
 ## Your own server
 
@@ -34,12 +45,14 @@ The app signs in to `pohonkeluarga.zakiego.com` unless you pick another server. 
 - The server needs HTTPS. Plain `http://` only works for `localhost`, a server on the same computer.
 - The server needs a version with desktop sign-in. An older one shows "This server doesn't support the desktop app yet". Update it and its migrations run on start.
 
-## How sign-in works
+## How it works
 
-The app uses the OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) of the server's Better Auth:
+Sign-in is the OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) of the server's Better Auth:
 
 1. The app asks `POST /api/auth/device/code` for a code, with the client id `pohonkeluarga-desktop`.
 2. You approve the code on `/device`, which only works while you're signed in.
-3. The app polls `POST /api/auth/device/token` every 2 seconds. Once you approve, the response sets the same session cookie a browser sign-in sets, and the app puts it in its own web view.
+3. The app polls `POST /api/auth/device/token` every 2 seconds until you approve, and gets a session token.
 
-A code expires after 10 minutes. Each approval is its own session, which you can end by signing out of the app.
+A code expires after 10 minutes. Each approval is its own session. Signing out of the app ends it with `POST /api/auth/desktop/sign-out`.
+
+The app then reads and changes trees through the [MCP server](/docs/mcp), sending the session token as its bearer token. The server checks access and the family rules there, as it does for the web app and for agents. The canvas comes from the `get_tree_view` tool, which runs the web canvas's own layout code.
