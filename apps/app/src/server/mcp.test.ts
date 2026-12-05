@@ -154,3 +154,65 @@ describe("birth_order", () => {
     ])
   })
 })
+
+describe("real-family rules", () => {
+  async function kindOf(parent: string, child: string) {
+    const row = await client.execute({ sql: "select kind from parent_child where parent_id = ? and child_id = ?", args: [parent, child] })
+    return row.rows[0]?.kind
+  }
+
+  it("adds a child as adopted", async () => {
+    const res = await call(editor, "add_person", { tree_id: "t1", name: "Rafi", relation: { type: "child", person_id: "a", kind: "adopted" } })
+    expect(res.isError).toBeUndefined()
+    const id = (res.structuredContent as { id: string }).id
+    expect(await kindOf("a", id)).toBe("adopted")
+  })
+
+  it("changes a link's kind with update_parent_link", async () => {
+    await call(editor, "link_parent", { tree_id: "t1", parent_id: "a", child_id: "c" })
+    const res = await call(editor, "update_parent_link", { tree_id: "t1", parent_id: "a", child_id: "c", kind: "step" })
+    expect(res.isError).toBeUndefined()
+    expect(await kindOf("a", "c")).toBe("step")
+  })
+
+  it("won't make a link biological past two biological parents", async () => {
+    await client.batch([
+      "insert into person (id, tree_id, name) values ('k', 't1', 'Kid')",
+      "insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('x1', 't1', 'a', 'k', 'biological')",
+      "insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('x2', 't1', 'b', 'k', 'biological')",
+      "insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('x3', 't1', 'c', 'k', 'adopted')",
+    ])
+    const res = await call(editor, "update_parent_link", { tree_id: "t1", parent_id: "c", child_id: "k", kind: "biological" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: too_many_parents" }] })
+  })
+
+  it("won't record a parent as a partner", async () => {
+    await call(editor, "link_parent", { tree_id: "t1", parent_id: "a", child_id: "c" })
+    const res = await call(editor, "link_partners", { tree_id: "t1", person_id: "a", partner_id: "c" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: partner_ancestor" }] })
+  })
+
+  it("won't end a marriage before it started", async () => {
+    const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: "1960", end_reason: "divorced" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: end_before_start" }] })
+  })
+
+  it("won't make a biological parent younger than the child", async () => {
+    await client.execute("update person set birth_date = '1990' where id = 'c'")
+    await client.execute("update person set birth_date = '1950' where id = 'a'")
+    await call(editor, "link_parent", { tree_id: "t1", parent_id: "a", child_id: "c" })
+    const res = await call(editor, "update_person", { tree_id: "t1", person_id: "a", birth_date: "1995" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: parent_younger" }] })
+  })
+
+  it("won't record a death before the birth", async () => {
+    const res = await call(editor, "add_person", { tree_id: "t1", name: "Wrong", birth_date: "1950", deceased: true, death_date: "1940" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: death_before_birth" }] })
+  })
+
+  it("lists each parent's link kind in get_person", async () => {
+    await call(editor, "link_parent", { tree_id: "t1", parent_id: "a", child_id: "c", kind: "adopted" })
+    const res = await call(viewer, "get_person", { tree_id: "t1", person_id: "c" })
+    expect(res.structuredContent?.parents).toEqual([expect.objectContaining({ id: "a", kind: "adopted" })])
+  })
+})

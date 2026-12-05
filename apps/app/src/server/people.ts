@@ -2,7 +2,17 @@
 // functions (the app) and the MCP tools both call these after an access check.
 import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod"
-import { indexFamily, orderedPair, parentLinkProblem } from "@/lib/family"
+import {
+  birthOrderProblem,
+  indexFamily,
+  lifeDateProblem,
+  orderedPair,
+  parentLinkProblem,
+  partnerProblem,
+  partnershipDateProblem,
+  type FamilyIndex,
+  type ParentLink,
+} from "@/lib/family"
 import { isPartialDate } from "@/lib/partial-date"
 import { AppError, type TreeAccess } from "./access"
 import { type Db, runBatch, type Write } from "./db/client"
@@ -66,8 +76,14 @@ export const relationInput = z
   .object({
     type: z.enum(["parent", "child", "partner"]),
     personId: z.string(),
+    // For a parent or child: how they're linked. For a partner: how the
+    // marriage ended, if it did.
+    kind: z.enum(parentKinds).optional(),
+    endReason: z.enum(partnershipEnds).nullish(),
   })
   .optional()
+
+export type RelationInput = NonNullable<z.output<typeof relationInput>>
 
 export const partnershipFields = z.object({
   startDate: partialDate,
@@ -131,15 +147,41 @@ function cleanDeath(fields: PersonFields): PersonFields {
   }
 }
 
+// Birth dates of everyone in a tree, for the birth order check.
+async function birthDates(access: TreeAccess, treeId: string) {
+  const rows = await access.db
+    .select({ id: person.id, birthDate: person.birthDate })
+    .from(person)
+    .where(eq(person.treeId, treeId))
+  return new Map(rows.map((r) => [r.id, r.birthDate]))
+}
+
+// A person's new birth date against their biological parents and children.
+function birthOrderAround(index: FamilyIndex, births: Map<string, string | null>, personId: string, birthDate: string | null) {
+  const biological = (links: ParentLink[] | undefined) => (links ?? []).filter((l) => l.kind === "biological")
+  for (const l of biological(index.parentsOf.get(personId))) {
+    const problem = birthOrderProblem(births.get(l.parentId) ?? null, birthDate)
+    if (problem) return problem
+  }
+  for (const l of biological(index.childrenOf.get(personId))) {
+    const problem = birthOrderProblem(birthDate, births.get(l.childId) ?? null)
+    if (problem) return problem
+  }
+  return null
+}
+
 export async function createPerson(
   access: TreeAccess,
   treeId: string,
   fields: PersonFields,
-  relation?: { type: "parent" | "child" | "partner"; personId: string },
+  relation?: { type: "parent" | "child" | "partner"; personId: string; kind?: RelationInput["kind"]; endReason?: RelationInput["endReason"] },
 ) {
   const { db } = access
   const id = newId()
-  const writes: Write[] = [db.insert(person).values({ id, treeId, ...cleanDeath(fields) })]
+  const clean = cleanDeath(fields)
+  const lifeProblem = lifeDateProblem(clean.birthDate, clean.deathDate)
+  if (lifeProblem) throw new AppError("invalid", lifeProblem)
+  const writes: Write[] = [db.insert(person).values({ id, treeId, ...clean })]
   const treeRow = await db.query.tree.findFirst({ where: eq(tree.id, treeId) })
   if (treeRow && !treeRow.rootPersonId) {
     writes.push(db.update(tree).set({ rootPersonId: id }).where(eq(tree.id, treeId)))
@@ -148,14 +190,23 @@ export async function createPerson(
     const other = await requirePerson(access, treeId, relation.personId)
     if (relation.type === "partner") {
       const [a, b] = orderedPair(id, other.id)
-      writes.push(db.insert(partnership).values({ id: newId(), treeId, personAId: a, personBId: b }))
+      writes.push(
+        db.insert(partnership).values({ id: newId(), treeId, personAId: a, personBId: b, endReason: relation.endReason ?? null }),
+      )
     } else {
+      const kind = relation.kind ?? "biological"
       const index = await loadIndex(access, treeId)
       const parentId = relation.type === "parent" ? id : other.id
       const childId = relation.type === "parent" ? other.id : id
-      const problem = parentLinkProblem(index, parentId, childId, "biological")
+      const problem =
+        parentLinkProblem(index, parentId, childId, kind) ??
+        (kind === "biological"
+          ? relation.type === "parent"
+            ? birthOrderProblem(fields.birthDate, other.birthDate)
+            : birthOrderProblem(other.birthDate, fields.birthDate)
+          : null)
       if (problem) throw new AppError("invalid", problem)
-      writes.push(db.insert(parentChild).values({ id: newId(), treeId, parentId, childId, kind: "biological" }))
+      writes.push(db.insert(parentChild).values({ id: newId(), treeId, parentId, childId, kind }))
     }
   }
   await runBatch(db, writes)
@@ -163,8 +214,20 @@ export async function createPerson(
 }
 
 export async function updatePerson(access: TreeAccess, treeId: string, personId: string, fields: PersonFields) {
-  await requirePerson(access, treeId, personId)
-  await access.db.update(person).set(cleanDeath(fields)).where(eq(person.id, personId))
+  const current = await requirePerson(access, treeId, personId)
+  const clean = cleanDeath(fields)
+  // Only a changed date is checked, so old data that breaks a rule doesn't
+  // block an edit to someone's notes.
+  if (clean.birthDate !== current.birthDate || clean.deathDate !== current.deathDate) {
+    const problem = lifeDateProblem(clean.birthDate, clean.deathDate)
+    if (problem) throw new AppError("invalid", problem)
+  }
+  if (clean.birthDate !== current.birthDate) {
+    const [index, births] = await Promise.all([loadIndex(access, treeId), birthDates(access, treeId)])
+    const problem = birthOrderAround(index, births, personId, clean.birthDate)
+    if (problem) throw new AppError("invalid", problem)
+  }
+  await access.db.update(person).set(clean).where(eq(person.id, personId))
 }
 
 export async function deletePerson(access: TreeAccess, treeId: string, personId: string) {
@@ -189,11 +252,45 @@ export async function addParentLink(
   childId: string,
   kind: z.output<typeof parentKind>,
 ) {
-  await requirePerson(access, treeId, parentId)
-  await requirePerson(access, treeId, childId)
-  const problem = parentLinkProblem(await loadIndex(access, treeId), parentId, childId, kind)
+  const parent = await requirePerson(access, treeId, parentId)
+  const child = await requirePerson(access, treeId, childId)
+  const problem =
+    parentLinkProblem(await loadIndex(access, treeId), parentId, childId, kind) ??
+    (kind === "biological" ? birthOrderProblem(parent.birthDate, child.birthDate) : null)
   if (problem) throw new AppError("invalid", problem)
   await access.db.insert(parentChild).values({ id: newId(), treeId, parentId, childId, kind })
+}
+
+// The parent link between two people, given as parent then child.
+export async function findParentLink(access: TreeAccess, treeId: string, parentId: string, childId: string) {
+  const found = await access.db.query.parentChild.findFirst({
+    where: and(eq(parentChild.treeId, treeId), eq(parentChild.parentId, parentId), eq(parentChild.childId, childId)),
+  })
+  if (!found) throw new AppError("not_found")
+  return found
+}
+
+// Changes how a parent is linked: biological, adopted or step. Turning a link
+// biological runs the same checks as adding one.
+export async function updateParentLink(
+  access: TreeAccess,
+  treeId: string,
+  linkId: string,
+  kind: z.output<typeof parentKind>,
+) {
+  const link = await access.db.query.parentChild.findFirst({
+    where: and(eq(parentChild.id, linkId), eq(parentChild.treeId, treeId)),
+  })
+  if (!link) throw new AppError("not_found")
+  if (kind === "biological" && link.kind !== "biological") {
+    const parent = await requirePerson(access, treeId, link.parentId)
+    const child = await requirePerson(access, treeId, link.childId)
+    const problem =
+      parentLinkProblem(await loadIndex(access, treeId), link.parentId, link.childId, kind, link.id) ??
+      birthOrderProblem(parent.birthDate, child.birthDate)
+    if (problem) throw new AppError("invalid", problem)
+  }
+  await access.db.update(parentChild).set({ kind }).where(eq(parentChild.id, link.id))
 }
 
 export async function addPartnership(
@@ -206,6 +303,10 @@ export async function addPartnership(
   if (personId === partnerId) throw new AppError("invalid", "self")
   await requirePerson(access, treeId, personId)
   await requirePerson(access, treeId, partnerId)
+  const problem =
+    partnerProblem(await loadIndex(access, treeId), personId, partnerId) ??
+    partnershipDateProblem(fields.startDate, fields.endDate)
+  if (problem) throw new AppError("invalid", problem)
   const [a, b] = orderedPair(personId, partnerId)
   const existing = await access.db.query.partnership.findFirst({
     where: and(eq(partnership.personAId, a), eq(partnership.personBId, b)),
@@ -224,7 +325,7 @@ export async function findPartnership(access: TreeAccess, treeId: string, person
   return found
 }
 
-// Replaces a partnership's dates and end reason. The app's marriage edit and
+// Replaces a partnership's dates and end reason. The app's link editor and
 // the update_partnership tool both end here.
 export async function updatePartnership(
   access: TreeAccess,
@@ -232,6 +333,8 @@ export async function updatePartnership(
   partnershipId: string,
   fields: z.output<typeof partnershipFields>,
 ) {
+  const problem = partnershipDateProblem(fields.startDate, fields.endDate)
+  if (problem) throw new AppError("invalid", problem)
   const updated = await access.db
     .update(partnership)
     .set({ startDate: fields.startDate, endDate: fields.endDate, endReason: fields.endReason })

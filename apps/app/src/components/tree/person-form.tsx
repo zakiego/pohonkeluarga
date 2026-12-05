@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useT } from "@/i18n/context"
 import { NicknameInput } from "./nickname-input"
+import { lifeDateProblem } from "@/lib/family"
 import { isPartialDate, partialDateProblem } from "@/lib/partial-date"
 import type { PersonView } from "@/lib/person"
 import { PartialDateInput } from "./partial-date-input"
@@ -50,7 +51,13 @@ export function PersonForm({
   // "1" doesn't announce an error before "1950" is finished.
   const [touched, setTouched] = useState({ birth: false, death: false })
   const badBirth = Boolean(values.birthDate && !isPartialDate(values.birthDate))
-  const badDeath = Boolean(values.deceased && values.deathDate && !isPartialDate(values.deathDate))
+  const deathFormat = Boolean(values.deceased && values.deathDate && !isPartialDate(values.deathDate))
+  // Like the server, only a changed date is checked, so old data that breaks
+  // the rule doesn't block an edit to someone's notes.
+  const datesChanged = values.birthDate !== (initial?.birthDate ?? null) || values.deathDate !== (initial?.deathDate ?? null)
+  const deathOrder =
+    values.deceased && datesChanged && !deathFormat && !badBirth ? lifeDateProblem(values.birthDate, values.deathDate) : null
+  const badDeath = deathFormat || Boolean(deathOrder)
   const showBirth = badBirth && touched.birth
   const showDeath = badDeath && touched.death
 
@@ -172,7 +179,11 @@ export function PersonForm({
                   invalid={showDeath}
                 describedBy={showDeath ? "person-death-message" : undefined}
                 />
-                {showDeath && <FieldError id="person-death-message">{t(`person.${partialDateProblem(values.deathDate) ?? "dateDay"}`)}</FieldError>}
+                {showDeath && (
+                  <FieldError id="person-death-message">
+                    {deathOrder ? t(`errors.${deathOrder}`) : t(`person.${partialDateProblem(values.deathDate) ?? "dateDay"}`)}
+                  </FieldError>
+                )}
               </Field>
               <Field>
                 <FieldLabel htmlFor="person-deathplace">{t("person.deathPlace")}</FieldLabel>
