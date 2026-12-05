@@ -1,11 +1,11 @@
 // The rules for reading and changing people and their links. The server
 // functions (the app) and the MCP tools both call these after an access check.
-import { and, eq, or } from "drizzle-orm"
+import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import { indexFamily, orderedPair, parentLinkProblem } from "@/lib/family"
 import { isPartialDate } from "@/lib/partial-date"
 import { AppError, type TreeAccess } from "./access"
-import { runBatch, type Write } from "./db/client"
+import { type Db, runBatch, type Write } from "./db/client"
 import { genders, parentChild, parentKinds, partnership, partnershipEnds, person, tree } from "./db/schema"
 import { newId } from "./ids"
 
@@ -24,9 +24,25 @@ const partialDate = z
   .transform((v) => (v ? v : null))
   .refine((v) => v === null || isPartialDate(v), { message: "invalid_date" })
 
+// Trimmed, blanks dropped, and each nickname kept once (ignoring case), in the
+// order given. The first one is the main nickname.
+export const nicknameList = z
+  .array(z.string().trim().max(60))
+  .max(20)
+  .default([])
+  .transform((list) => {
+    const seen = new Set<string>()
+    return list.filter((n) => {
+      const key = n.toLowerCase()
+      if (!n || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  })
+
 export const personFields = z.object({
   name: z.string().trim().min(1).max(120),
-  nickname: optionalText(60),
+  nicknames: nicknameList,
   gender: z.enum(genders),
   birthDate: partialDate,
   birthPlace: optionalText(120),
@@ -189,4 +205,27 @@ export async function addPartnership(
   })
   if (existing) throw new AppError("invalid", "exists")
   await access.db.insert(partnership).values({ id: newId(), treeId, personAId: a, personBId: b, ...fields })
+}
+
+// People whose name or any nickname contains the query, ignoring case, in the
+// given trees. Used by find_people; the caller has already limited treeIds to
+// trees the user can see.
+export async function findPeople(db: Db, treeIds: string[], query: string, limit = 50) {
+  if (treeIds.length === 0) return []
+  const q = `%${escapeLike(query.trim().toLowerCase())}%`
+  return db
+    .select({ id: person.id, treeId: person.treeId, name: person.name, nicknames: person.nicknames, birthDate: person.birthDate })
+    .from(person)
+    .where(
+      and(
+        inArray(person.treeId, treeIds),
+        sql`(lower(${person.name}) like ${q} escape '\\' or exists (select 1 from json_each(${person.nicknames}) where lower(json_each.value) like ${q} escape '\\'))`,
+      ),
+    )
+    .orderBy(person.name)
+    .limit(limit)
+}
+
+function escapeLike(text: string) {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`)
 }

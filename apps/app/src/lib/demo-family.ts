@@ -6,7 +6,7 @@ import type { ParentLink, Partnership } from "./family"
 export type DemoPerson = {
   id: string
   name: string
-  nickname: string | null
+  nicknames: string[]
   gender: "male" | "female" | "unknown"
   birthDate: string | null
   birthPlace: string | null
@@ -27,7 +27,7 @@ function p(
   return {
     id,
     name,
-    nickname: null,
+    nicknames: [],
     gender,
     birthDate,
     birthPlace: null,
@@ -49,8 +49,8 @@ const dead = (deathDate: string | null, deathPlace: string | null = null) => ({
 export const demoPeople: DemoPerson[] = [
   p("rahman", "Abdul Rahman", "male", "1921", { ...dead("1989-04-02", "Martapura"), birthPlace: "Martapura" }),
   p("aminah", "Siti Aminah", "female", "1925", dead("2001")),
-  p("hasan", "Hasan Rahman", "male", "1946-01-20", { ...dead("2015-09-11", "Banjarmasin"), nickname: "Abah" }),
-  p("fatimah", "Fatimah", "female", "1950-06", { nickname: "Umak" }),
+  p("hasan", "Hasan Rahman", "male", "1946-01-20", { ...dead("2015-09-11", "Banjarmasin"), nicknames: ["Abah", "Kai Hasan"] }),
+  p("fatimah", "Fatimah", "female", "1950-06", { nicknames: ["Umak", "Nini"] }),
   p("rukayah", "Rukayah", "female", "1949"),
   p("junaidi", "Junaidi", "male", "1945", dead("2010")),
   p("usman", "Usman Rahman", "male", "1952-11-03"),
@@ -58,7 +58,7 @@ export const demoPeople: DemoPerson[] = [
   p("dewi", "Dewi Anggraini", "female", "1960-02-14"),
   p("wahyu", "Wahyu Santoso", "male", "1950"),
   p("endang", "Endang Lestari", "female", "1953"),
-  p("budi", "Budi Rahman", "male", "1975-03-12", { birthPlace: "Banjarmasin", nickname: "Budi" }),
+  p("budi", "Budi Rahman", "male", "1975-03-12", { birthPlace: "Banjarmasin", nicknames: ["Budi"] }),
   p("sari", "Sari Wulandari", "female", "1978-10-30", { birthPlace: "Yogyakarta" }),
   p("rina", "Rina Rahman", "female", "1979-05-08"),
   p("agus", "Agus Prasetyo", "male", "1977"),
@@ -71,7 +71,7 @@ export const demoPeople: DemoPerson[] = [
   p("aditya", "Aditya Rahman", "male", "2003-07-21"),
   p("nadia", "Nadia Rahman", "female", "2006-01-09"),
   p("bagas", "Bagas", "male", "2010"),
-  p("fadhil", "Muhammad Fadhil Ramadhan Kusumawardhana", "male", "2008-09-25", { nickname: "Fadhil" }),
+  p("fadhil", "Muhammad Fadhil Ramadhan Kusumawardhana", "male", "2008-09-25", { nicknames: ["Fadhil", "Adil"] }),
   p("galih", "Galih Junaidi", "male", "1999"),
   p("ayu", "Ayu Kartika", "female", "2000"),
   p("kirana", "Kirana", "female", "2024-02"),

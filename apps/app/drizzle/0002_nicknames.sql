@@ -1,0 +1,1 @@
+ALTER TABLE `person` ADD `nicknames` text DEFAULT '[]' NOT NULL;
