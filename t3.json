@@ -1,0 +1,13 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": "apps/site/app/icon.svg",
+  "worktreeSubmodules": "none",
+  "scripts": [
+    { "name": "Setup Worktree", "command": "bash scripts/setup-worktree.sh", "icon": "configure", "runOnWorktreeCreate": true, "async": false },
+    { "name": "Clean Worktree", "command": "bash scripts/clean-worktree.sh", "icon": "configure", "runOnSettle": true },
+    { "name": "Dev", "command": "cd apps/app && pnpm exec vite dev --port 4920", "icon": "play", "stopOnSettle": true, "previewUrl": "http://localhost:4920/app" },
+    { "name": "Site Dev", "command": "cd apps/site && pnpm exec next dev --port 4921", "icon": "play", "stopOnSettle": true, "previewUrl": "http://localhost:4921" },
+    { "name": "Test", "command": "cd apps/app && pnpm exec vitest run", "icon": "test" },
+    { "name": "Typecheck", "command": "cd apps/app && pnpm exec tsc --noEmit && cd ../site && pnpm exec tsc --noEmit", "icon": "lint" }
+  ]
+}

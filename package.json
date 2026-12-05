@@ -1,0 +1,20 @@
+{
+  "name": "pohonkeluarga",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.8.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pohonkeluarga/app dev",
+    "build": "pnpm --filter @pohonkeluarga/app build",
+    "typecheck": "pnpm --filter @pohonkeluarga/app typecheck",
+    "test": "pnpm --filter @pohonkeluarga/app test",
+    "site:dev": "pnpm --filter @pohonkeluarga/site dev",
+    "site:build": "pnpm --filter @pohonkeluarga/site build",
+    "check:style": "bash scripts/check-style.sh",
+    "release": "node scripts/release.ts"
+  }
+}
