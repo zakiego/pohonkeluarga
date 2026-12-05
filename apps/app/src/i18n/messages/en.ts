@@ -81,7 +81,6 @@ export const en: Messages = {
     deathDate: "Date of death",
     deathPlace: "Place of death",
     notes: "Notes",
-    dateHint: "Year, month or full date, e.g. 1950 or 1950-08-17",
     age: "{count, plural, one {# year old} other {# years old}}",
     deleteConfirm: "Delete {name}? Their links to others go too.",
     setAsRoot: "Open the tree here",
@@ -95,6 +94,7 @@ export const en: Messages = {
     noResults: "No one by that name",
   },
   relation: {
+    removeConfirm: "Remove the link between {a} and {b}? Both people stay.",
     biological: "Biological",
     adopted: "Adopted",
     step: "Step",
@@ -106,6 +106,8 @@ export const en: Messages = {
     remove: "Remove link",
   },
   tree: {
+    canvasLabel: "Family canvas. Arrow keys move it, + and - zoom",
+    emptyViewer: "No one here yet",
     generation: "Generation {n}",
     people: "People",
     focus: "Center here",
@@ -116,6 +118,8 @@ export const en: Messages = {
     emptyBody: "Add the first person to start.",
   },
   sharing: {
+    useOtherAccount: "Use another account",
+    toTrees: "Go to your trees",
     linkCopied: "Link copied",
     settingsTitle: "Tree settings",
     removeConfirm: "Remove {name} from this tree?",
@@ -144,6 +148,7 @@ export const en: Messages = {
     language: "Language",
   },
   mcp: {
+    token: "Token",
     title: "MCP access",
     body: "Connect Claude or another agent to your family trees.",
     endpoint: "Server URL",

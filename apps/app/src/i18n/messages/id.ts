@@ -82,7 +82,6 @@ export const id = {
     deathDate: "Tanggal wafat",
     deathPlace: "Tempat wafat",
     notes: "Catatan",
-    dateHint: "Tahun, bulan, atau tanggal lengkap, misal 1950 atau 1950-08-17",
     age: "{count} tahun",
     deleteConfirm: "Hapus {name}? Hubungannya dengan orang lain ikut terhapus.",
     setAsRoot: "Buka pohon dari sini",
@@ -96,6 +95,7 @@ export const id = {
     noResults: "Tidak ada yang cocok",
   },
   relation: {
+    removeConfirm: "Hapus hubungan antara {a} dan {b}? Orangnya tetap ada.",
     biological: "Kandung",
     adopted: "Angkat",
     step: "Tiri",
@@ -107,6 +107,8 @@ export const id = {
     remove: "Hapus hubungan",
   },
   tree: {
+    canvasLabel: "Kanvas pohon. Geser dengan tombol panah, perbesar dengan + dan -",
+    emptyViewer: "Belum ada orang di sini",
     generation: "Generasi {n}",
     people: "Orang",
     focus: "Jadikan pusat",
@@ -117,6 +119,8 @@ export const id = {
     emptyBody: "Tambahkan orang pertama untuk mulai.",
   },
   sharing: {
+    useOtherAccount: "Pakai akun lain",
+    toTrees: "Ke pohon keluargamu",
     linkCopied: "Tautan tersalin",
     settingsTitle: "Pengaturan pohon",
     removeConfirm: "Keluarkan {name} dari pohon ini?",
@@ -145,6 +149,7 @@ export const id = {
     language: "Bahasa",
   },
   mcp: {
+    token: "Token",
     title: "Akses MCP",
     body: "Hubungkan Claude atau agen lain ke pohon keluargamu.",
     endpoint: "Alamat server",

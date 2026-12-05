@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 import { HeartIcon, MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react"
 import { PersonAvatar } from "@/components/person-avatar"
 import { Button } from "@/components/ui/button"
@@ -139,11 +139,19 @@ export function TreeCanvas({
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<{ moved: boolean; pinch: number | null }>({ moved: false, pinch: null })
+  // Jumps the view makes on a button (center, fit, zoom buttons) glide; drags,
+  // pinches and the wheel follow the hand directly.
+  const [gliding, setGliding] = useState(false)
+  const glide = () => {
+    setGliding(true)
+    window.setTimeout(() => setGliding(false), 320)
+  }
 
-  function centerOn(id: string, scale = view.scale) {
+  function centerOn(id: string, scale = view.scale, animate = false) {
     const box = viewport.current?.getBoundingClientRect()
     const target = placed.find((p) => p.id === id)
     if (!box || !target) return
+    if (animate) glide()
     setView({
       scale,
       x: box.width / 2 - (target.x + CARD_W / 2) * scale,
@@ -155,6 +163,7 @@ export function TreeCanvas({
     const box = viewport.current?.getBoundingClientRect()
     if (!box) return
     const scale = Math.min(1, (box.width - 32) / width, (box.height - 120) / height)
+    glide()
     setView({ scale, x: (box.width - width * scale) / 2, y: 40 })
   }
 
@@ -167,12 +176,68 @@ export function TreeCanvas({
 
   function zoom(factor: number) {
     const box = viewport.current?.getBoundingClientRect()
-    if (box) zoomAt(factor, box.width / 2, box.height / 2)
+    if (!box) return
+    glide()
+    zoomAt(factor, box.width / 2, box.height / 2)
   }
 
+  // A focused card that sits outside the view slides into it, so keyboard
+  // focus never lands on something hidden.
+  function revealCard(id: string) {
+    const box = viewport.current?.getBoundingClientRect()
+    const target = placed.find((p) => p.id === id)
+    if (!box || !target) return
+    const left = view.x + target.x * view.scale
+    const top = view.y + target.y * view.scale
+    const inside = left >= 0 && top >= 0 && left + CARD_W * view.scale <= box.width && top + CARD_H * view.scale <= box.height - 64
+    if (!inside) centerOn(id, view.scale, true)
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent) {
+    const step = 48
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    }
+    const move = moves[event.key]
+    if (move && event.target === event.currentTarget) {
+      event.preventDefault()
+      setView((v) => ({ ...v, x: v.x + move[0], y: v.y + move[1] }))
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault()
+      zoom(1.25)
+    } else if (event.key === "-") {
+      event.preventDefault()
+      zoom(1 / 1.25)
+    }
+  }
+
+  // The wheel needs a non-passive listener to stop the page from zooming too.
+  // A trackpad pinch (ctrlKey) or a mouse wheel with Ctrl zooms; a two-finger
+  // scroll pans.
+  useEffect(() => {
+    const el = viewport.current
+    if (!el) return
+    function onWheel(event: WheelEvent) {
+      event.preventDefault()
+      if (event.ctrlKey || event.metaKey) {
+        const box = el!.getBoundingClientRect()
+        zoomAt(Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top)
+      } else {
+        setView((v) => ({ ...v, x: v.x - event.deltaX, y: v.y - event.deltaY }))
+      }
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => el.removeEventListener("wheel", onWheel)
+  }, [])
+
   // Center on the focus before paint, so the canvas never flashes at the origin.
+  const firstCenter = useRef(true)
   useLayoutEffect(() => {
-    centerOn(focusId)
+    centerOn(focusId, view.scale, !firstCenter.current)
+    firstCenter.current = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId, rootId])
 
@@ -208,10 +273,10 @@ export function TreeCanvas({
 
   const stroke = (kind: string) =>
     kind === "partner"
-      ? { stroke: "var(--color-foreground)", strokeOpacity: 0.22, strokeWidth: 1.5 }
+      ? { stroke: "var(--color-foreground)", strokeOpacity: 0.45, strokeWidth: 1.5 }
       : {
           stroke: "var(--color-primary)",
-          strokeOpacity: kind === "biological" ? 0.75 : 0.6,
+          strokeOpacity: 0.75,
           strokeWidth: 2,
           strokeDasharray: kind === "biological" ? undefined : "5 5",
         }
@@ -220,19 +285,22 @@ export function TreeCanvas({
     <div className="absolute inset-0 overflow-hidden bg-background">
       <div
         ref={viewport}
-        className="tree-dots absolute inset-0 cursor-grab touch-none select-none active:cursor-grabbing"
+        role="application"
+        aria-label={t("tree.canvasLabel")}
+        tabIndex={0}
+        className="tree-dots absolute inset-0 cursor-grab touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
         style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${22 * view.scale}px ${22 * view.scale}px` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onWheel={(event) => {
-          const box = viewport.current!.getBoundingClientRect()
-          zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - box.left, event.clientY - box.top)
-        }}
+        onKeyDown={onKeyDown}
       >
         <div
-          className="absolute top-0 left-0 origin-top-left"
+          className={cn(
+            "absolute top-0 left-0 origin-top-left",
+            gliding && "transition-transform duration-300 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none",
+          )}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, width, height }}
         >
           {Array.from({ length: depths }, (_, depth) => (
@@ -267,7 +335,9 @@ export function TreeCanvas({
               <button
                 key={id}
                 type="button"
-                onClick={() => !gesture.current.moved && onSelect(id)}
+                // detail is 0 for Enter or Space, which never follows a drag.
+                onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onSelect(id)}
+                onFocus={() => revealCard(id)}
                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
                 className={cn(
                   "absolute flex items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -299,7 +369,7 @@ export function TreeCanvas({
             <svg width="20" height="4" aria-hidden>
               <path d="M1 2H19" {...stroke("adopted")} />
             </svg>
-            {t("relation.adopted")}
+            {t("relation.adopted")} · {t("relation.step")}
           </span>
           <span className="flex items-center gap-1.5">
             <HeartIcon className="size-3 fill-current" />

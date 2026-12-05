@@ -1,22 +1,12 @@
 import { useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { ArrowLeftIcon, CheckIcon, CopyIcon, UserPlusIcon } from "lucide-react"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog as Confirm } from "@/components/confirm-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
@@ -104,9 +94,13 @@ function InviteDialog({ treeId }: { treeId: string }) {
                 <InputGroupButton
                   aria-label={t("common.copy")}
                   onClick={async () => {
-                    await navigator.clipboard.writeText(link.url)
-                    setCopied(true)
-                    toast.success(t("sharing.linkCopied"))
+                    try {
+                      await navigator.clipboard.writeText(link.url)
+                      setCopied(true)
+                      window.setTimeout(() => setCopied(false), 1500)
+                    } catch {
+                      toast.error(t("errors.generic"))
+                    }
                   }}
                 >
                   {copied ? <CheckIcon /> : <CopyIcon />}
@@ -157,39 +151,6 @@ function InviteDialog({ treeId }: { treeId: string }) {
         )}
       </DialogContent>
     </Dialog>
-  )
-}
-
-function Confirm({
-  trigger,
-  title,
-  body,
-  action,
-  onConfirm,
-}: {
-  trigger: React.ReactElement
-  title: string
-  body: string
-  action: string
-  onConfirm: () => Promise<void>
-}) {
-  const { t } = useT()
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger render={trigger} />
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{body}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => void onConfirm()}>
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
 
@@ -304,7 +265,6 @@ function MembersPage() {
               </Button>
             </form>
             <Field>
-              <FieldDescription>{t("trees.deleteConfirm", { name: data.treeName })}</FieldDescription>
               <Confirm
                 trigger={
                   <Button variant="destructive" className="self-start">
@@ -315,7 +275,14 @@ function MembersPage() {
                 body={t("trees.deleteConfirm", { name: data.treeName })}
                 action={t("common.delete")}
                 onConfirm={async () => {
-                  if (await run(() => deleteTree({ data: { treeId } }))) await router.navigate({ to: "/app" })
+                  // Straight to the list: reloading this page first would ask
+                  // for a tree that's gone.
+                  try {
+                    await deleteTree({ data: { treeId } })
+                    await router.navigate({ to: "/app" })
+                  } catch (error) {
+                    toast.error(t(errorKey(error)))
+                  }
                 }}
               />
             </Field>
@@ -334,7 +301,12 @@ function MembersPage() {
           body={t("sharing.leaveConfirm", { tree: data.treeName })}
           action={t("sharing.leave")}
           onConfirm={async () => {
-            if (await run(() => removeMember({ data: { treeId, userId: data.me } }))) await router.navigate({ to: "/app" })
+            try {
+              await removeMember({ data: { treeId, userId: data.me } })
+              await router.navigate({ to: "/app" })
+            } catch (error) {
+              toast.error(t(errorKey(error)))
+            }
           }}
         />
       )}

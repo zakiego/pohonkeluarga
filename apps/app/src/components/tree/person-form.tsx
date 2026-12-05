@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -68,23 +68,24 @@ export function PersonForm({
             <FieldLabel htmlFor="person-nickname">{t("person.nickname")}</FieldLabel>
             <Input id="person-nickname" maxLength={60} {...text("nickname")} />
           </Field>
-          <Field>
-            <FieldLabel>{t("person.gender")}</FieldLabel>
+          <FieldSet>
+            <FieldLegend variant="label">{t("person.gender")}</FieldLegend>
             <ToggleGroup
               variant="outline"
+              aria-label={t("person.gender")}
               value={[values.gender]}
               onValueChange={(next: string[]) => set("gender", (next[0] as PersonFormValues["gender"]) ?? "unknown")}
             >
               <ToggleGroupItem value="female">{t("person.female")}</ToggleGroupItem>
               <ToggleGroupItem value="male">{t("person.male")}</ToggleGroupItem>
             </ToggleGroup>
-          </Field>
+          </FieldSet>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field data-invalid={badBirth || undefined}>
             <FieldLabel htmlFor="person-birth">{t("person.birthDate")}</FieldLabel>
             <Input id="person-birth" inputMode="numeric" placeholder="1950-08-17" aria-invalid={badBirth || undefined} {...text("birthDate")} />
-            <FieldDescription>{badBirth ? t("errors.invalid_date") : t("person.dateHint")}</FieldDescription>
+            {badBirth && <FieldError>{t("errors.invalid_date")}</FieldError>}
           </Field>
           <Field>
             <FieldLabel htmlFor="person-birthplace">{t("person.birthPlace")}</FieldLabel>
@@ -100,7 +101,7 @@ export function PersonForm({
             <Field data-invalid={badDeath || undefined}>
               <FieldLabel htmlFor="person-death">{t("person.deathDate")}</FieldLabel>
               <Input id="person-death" inputMode="numeric" placeholder="2010" aria-invalid={badDeath || undefined} {...text("deathDate")} />
-              {badDeath && <FieldDescription>{t("errors.invalid_date")}</FieldDescription>}
+              {badDeath && <FieldError>{t("errors.invalid_date")}</FieldError>}
             </Field>
             <Field>
               <FieldLabel htmlFor="person-deathplace">{t("person.deathPlace")}</FieldLabel>

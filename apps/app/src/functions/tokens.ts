@@ -3,13 +3,15 @@ import { and, desc, eq } from "drizzle-orm"
 import { z } from "zod"
 import { createApiToken } from "@/server/api-tokens"
 import { requireUser } from "@/server/auth"
+import { config } from "@/server/config"
 import { getDb } from "@/server/db/client"
 import { apiToken } from "@/server/db/schema"
 
-export const listTokens = createServerFn({ method: "GET" }).handler(async () => {
+// The settings page: the MCP address and the user's tokens.
+export const getMcpSettings = createServerFn({ method: "GET" }).handler(async () => {
   const me = await requireUser()
   const db = await getDb()
-  return db
+  const tokens = await db
     .select({
       id: apiToken.id,
       name: apiToken.name,
@@ -20,6 +22,7 @@ export const listTokens = createServerFn({ method: "GET" }).handler(async () => 
     .from(apiToken)
     .where(eq(apiToken.userId, me.id))
     .orderBy(desc(apiToken.createdAt))
+  return { tokens, endpoint: `${config.publicUrl().replace(/\/$/, "")}/api/mcp` }
 })
 
 // Returns the token once. Only its hash is stored.

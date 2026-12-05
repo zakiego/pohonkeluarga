@@ -54,7 +54,7 @@ function AppLayout() {
             <DropdownMenuContent align="end" className="min-w-56">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="flex flex-col">
-                  <span className="truncate text-sm font-medium text-foreground">{viewer.name}</span>
+                  <span className="truncate text-foreground">{viewer.name}</span>
                   <span className="truncate text-xs font-normal">{viewer.email}</span>
                 </DropdownMenuLabel>
               </DropdownMenuGroup>

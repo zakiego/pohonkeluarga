@@ -3,7 +3,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { PlusIcon, UsersIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { toast } from "@/components/ui/toast"
 import { buildFamily } from "@/components/tree/family"
 import { PersonForm, type PersonFormValues } from "@/components/tree/person-form"
@@ -87,8 +87,7 @@ function TreePage() {
         ) : (
           <Empty className="absolute inset-0">
             <EmptyHeader>
-              <EmptyTitle>{t("tree.emptyTitle")}</EmptyTitle>
-              <EmptyDescription>{t("tree.emptyBody")}</EmptyDescription>
+              <EmptyTitle>{canEdit ? t("tree.emptyTitle") : t("tree.emptyViewer")}</EmptyTitle>
             </EmptyHeader>
             {canEdit && (
               <EmptyContent>

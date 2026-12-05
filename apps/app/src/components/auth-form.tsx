@@ -59,7 +59,7 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
         </Link>
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold">{t(mode === "signup" ? "auth.signUpTitle" : "auth.signInTitle")}</CardTitle>
+            <CardTitle>{t(mode === "signup" ? "auth.signUpTitle" : "auth.signInTitle")}</CardTitle>
           </CardHeader>
           <form
             onSubmit={(event) => {

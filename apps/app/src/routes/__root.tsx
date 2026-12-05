@@ -41,8 +41,9 @@ function Root() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const locale = Route.useLoaderData({ select: (data) => data?.locale }) ?? "id"
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <script data-cfasync="false" dangerouslySetInnerHTML={{ __html: themeScript }} />
         <HeadContent />

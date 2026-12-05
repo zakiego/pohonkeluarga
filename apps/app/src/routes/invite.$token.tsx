@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { acceptInvite, getInvite } from "@/functions/sharing"
+import { authClient } from "@/lib/auth-client"
 import { getViewer } from "@/functions/trees"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
@@ -34,13 +35,20 @@ function InvitePage() {
         </Link>
         <Card>
           {invite.status === "gone" ? (
-            <CardHeader>
-              <CardTitle>{t("sharing.gone")}</CardTitle>
-            </CardHeader>
+            <>
+              <CardHeader>
+                <CardTitle>{t("sharing.gone")}</CardTitle>
+              </CardHeader>
+              <CardFooter>
+                <Button variant="outline" className="w-full" render={<Link to="/app" />}>
+                  {t("sharing.toTrees")}
+                </Button>
+              </CardFooter>
+            </>
           ) : (
             <>
               <CardHeader>
-                <CardTitle className="text-lg leading-snug font-semibold text-balance">
+                <CardTitle className="text-balance">
                   {t("sharing.acceptTitle", { inviter: invite.inviterName, tree: invite.treeName })}
                 </CardTitle>
                 <CardDescription>{t(`roles.${invite.role}`)}</CardDescription>
@@ -67,6 +75,19 @@ function InvitePage() {
                   >
                     {pending && <Spinner data-icon="inline-start" />}
                     {t("sharing.accept")}
+                  </Button>
+                )}
+                {invite.status === "wrong_email" && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={async () => {
+                      await authClient.signOut()
+                      await router.invalidate()
+                      await router.navigate({ to: "/login", search: { next: `/invite/${token}` } })
+                    }}
+                  >
+                    {t("sharing.useOtherAccount")}
                   </Button>
                 )}
                 {invite.status === "member" && (

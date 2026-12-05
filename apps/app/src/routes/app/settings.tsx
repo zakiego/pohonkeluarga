@@ -11,12 +11,13 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { createToken, listTokens, revokeToken } from "@/functions/tokens"
+import { createToken, getMcpSettings, revokeToken } from "@/functions/tokens"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
 
 export const Route = createFileRoute("/app/settings")({
-  loader: () => listTokens(),
+  loader: () => getMcpSettings(),
   component: SettingsPage,
 })
 
@@ -30,9 +31,13 @@ function CopyField({ value, label }: { value: string; label: string }) {
         <InputGroupButton
           aria-label={t("common.copy")}
           onClick={async () => {
-            await navigator.clipboard.writeText(value)
-            setCopied(true)
-            toast.success(t("common.copied"))
+            try {
+              await navigator.clipboard.writeText(value)
+              setCopied(true)
+              window.setTimeout(() => setCopied(false), 1500)
+            } catch {
+              toast.error(t("errors.generic"))
+            }
           }}
         >
           {copied ? <CheckIcon /> : <CopyIcon />}
@@ -43,13 +48,12 @@ function CopyField({ value, label }: { value: string; label: string }) {
 }
 
 function SettingsPage() {
-  const tokens = Route.useLoaderData()
+  const { tokens, endpoint } = Route.useLoaderData()
   const { t, locale } = useT()
   const router = useRouter()
   const [name, setName] = useState("")
   const [pending, setPending] = useState(false)
   const [fresh, setFresh] = useState<string | null>(null)
-  const endpoint = typeof location === "undefined" ? "/api/mcp" : `${location.origin}/api/mcp`
   const date = (value: Date | string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value))
 
   return (
@@ -70,7 +74,7 @@ function SettingsPage() {
               <KeyRoundIcon />
               <AlertDescription className="flex flex-col gap-2">
                 <span>{t("mcp.shownOnce")}</span>
-                <CopyField value={fresh} label={t("mcp.tokenName")} />
+                <CopyField value={fresh} label={t("mcp.token")} />
               </AlertDescription>
             </Alert>
           )}
@@ -106,7 +110,7 @@ function SettingsPage() {
                 <EmptyMedia variant="icon">
                   <KeyRoundIcon />
                 </EmptyMedia>
-                <EmptyTitle className="text-sm">{t("mcp.empty")}</EmptyTitle>
+                <EmptyTitle>{t("mcp.empty")}</EmptyTitle>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -121,11 +125,16 @@ function SettingsPage() {
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={async () => {
-                        if (!window.confirm(t("mcp.revokeConfirm", { name: token.name }))) return
+                    <ConfirmDialog
+                      trigger={
+                        <Button variant="ghost" size="sm">
+                          {t("mcp.revoke")}
+                        </Button>
+                      }
+                      title={t("mcp.revoke")}
+                      body={t("mcp.revokeConfirm", { name: token.name })}
+                      action={t("mcp.revoke")}
+                      onConfirm={async () => {
                         try {
                           await revokeToken({ data: { tokenId: token.id } })
                           await router.invalidate()
@@ -133,9 +142,7 @@ function SettingsPage() {
                           toast.error(t(errorKey(error)))
                         }
                       }}
-                    >
-                      {t("mcp.revoke")}
-                    </Button>
+                    />
                   </ItemActions>
                 </Item>
               ))}
