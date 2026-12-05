@@ -56,6 +56,23 @@ describe("eldestFirst", () => {
     ).toEqual(["x", "y"])
   })
 
+  it("keeps birth order between full siblings when one also has a step parent", () => {
+    const withStep = [
+      { parents: ["dad", "mom"], kids: ["a", "b"] },
+      { parents: ["stepdad"], kids: ["b"] },
+    ]
+    const index = indexFamily(
+      links(withStep).map((l) => (l.parentId === "stepdad" ? { ...l, kind: "step" } : l)),
+      [],
+    )
+    expect(
+      eldestFirst(index, [
+        { id: "a", birthDate: "1990", birthOrder: 2 },
+        { id: "b", birthDate: "1995", birthOrder: 1 },
+      ]).map((p) => p.id),
+    ).toEqual(["b", "a"])
+  })
+
   it("falls back to the most precise date, then keeps the given order", () => {
     expect(
       sorted(full, [

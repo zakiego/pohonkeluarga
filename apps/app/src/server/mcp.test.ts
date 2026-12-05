@@ -192,6 +192,21 @@ describe("real-family rules", () => {
     expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: partner_ancestor" }] })
   })
 
+  it("won't link a spouse as a parent after the marriage", async () => {
+    const res = await call(editor, "link_parent", { tree_id: "t1", parent_id: "a", child_id: "b" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: partner_ancestor" }] })
+  })
+
+  it("won't give two spouses the same biological parent", async () => {
+    await call(editor, "link_parent", { tree_id: "t1", parent_id: "c", child_id: "a" })
+    const res = await call(editor, "link_parent", { tree_id: "t1", parent_id: "c", child_id: "b" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: partner_sibling" }] })
+    const adopted = await call(editor, "link_parent", { tree_id: "t1", parent_id: "c", child_id: "b", kind: "adopted" })
+    expect(adopted.isError).toBeUndefined()
+    const biological = await call(editor, "update_parent_link", { tree_id: "t1", parent_id: "c", child_id: "b", kind: "biological" })
+    expect(biological).toMatchObject({ isError: true, content: [{ text: "invalid: partner_sibling" }] })
+  })
+
   it("won't end a marriage before it started", async () => {
     const res = await call(editor, "update_partnership", { tree_id: "t1", person_id: "a", partner_id: "b", end_date: "1960", end_reason: "divorced" })
     expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: end_before_start" }] })

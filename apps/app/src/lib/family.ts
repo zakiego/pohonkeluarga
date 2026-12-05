@@ -120,6 +120,22 @@ export function partnerProblem(index: FamilyIndex, a: string, b: string): "self"
   return null
 }
 
+// What a new or changed parent link would do to a recorded marriage: make one
+// spouse the other's parent, grandparent or child, or make them siblings.
+// partnerProblem guards link_partners; this guards the other order, a link
+// added after the marriage. A marriage that already broke the rule doesn't
+// count, so old data doesn't block a new link elsewhere in the tree.
+export function linkPartnerProblem(index: FamilyIndex, link: ParentLink): "partner_ancestor" | "partner_sibling" | null {
+  const links = [...index.parentsOf.values()].flat().filter((l) => l.id !== link.id)
+  const partnerships = [...new Map([...index.partnersOf.values()].flat().map((p) => [p.id, p])).values()]
+  const after = indexFamily([...links, link], partnerships)
+  for (const p of partnerships) {
+    const problem = partnerProblem(after, p.personAId, p.personBId)
+    if (problem && problem !== "self" && !partnerProblem(index, p.personAId, p.personBId)) return problem
+  }
+  return null
+}
+
 // A partnership can't end before it starts.
 export function partnershipDateProblem(startDate: string | null, endDate: string | null): "end_before_start" | null {
   const order = comparePartialDates(endDate, startDate)
