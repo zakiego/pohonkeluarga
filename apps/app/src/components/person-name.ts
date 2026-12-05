@@ -1,0 +1,10 @@
+import { useCallback } from "react"
+import { useT } from "@/i18n/context"
+import { isUnnamed, type PersonView } from "@/lib/person"
+
+// A person's name for the screen, with a stand-in for someone whose name
+// isn't known.
+export function usePersonName() {
+  const { t } = useT()
+  return useCallback((person: Pick<PersonView, "name">) => (isUnnamed(person) ? t("person.unnamed") : person.name), [t])
+}

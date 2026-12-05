@@ -1,12 +1,16 @@
 import { useMemo, useState } from "react"
 import { FormSheet } from "@/components/form-sheet"
 import { PersonAvatar } from "@/components/person-avatar"
-import { FieldLegend, FieldSet } from "@/components/ui/field"
+import { usePersonName } from "@/components/person-name"
+import { Button } from "@/components/ui/button"
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
-import { lifespan } from "@/lib/person"
+import { lifespan, maxUnknown } from "@/lib/person"
 import type { Family } from "./family"
 import { ParentKindToggle, PartnerStatusToggle, type ParentKind, type PartnerStatus } from "./link-form"
 import { PersonForm, type PersonFormValues } from "./person-form"
@@ -24,15 +28,18 @@ export function RelativeDialog({
   target,
   onClose,
   onCreate,
+  onCreateUnknown,
   onLink,
 }: {
   family: Family
   target: { type: RelativeType; personId: string } | null
   onClose: () => void
   onCreate: (values: PersonFormValues, link: RelativeLink) => Promise<void>
+  onCreateUnknown: (count: number, link: RelativeLink) => Promise<void>
   onLink: (otherId: string, link: RelativeLink) => Promise<void>
 }) {
   const { t } = useT()
+  const nameOf = usePersonName()
   const [tab, setTab] = useState("new")
   const [link, setLink] = useState<RelativeLink>({ kind: "biological", status: "married" })
   const person = target ? family.byId.get(target.personId) : undefined
@@ -63,7 +70,7 @@ export function RelativeDialog({
       title={
         <>
           {title}
-          {person && <span className="font-normal text-muted-foreground"> · {person.name}</span>}
+          {person && <span className="font-normal text-muted-foreground"> · {nameOf(person)}</span>}
         </>
       }
     >
@@ -80,16 +87,24 @@ export function RelativeDialog({
         </FieldSet>
       )}
       <Tabs value={tab} onValueChange={(value: string | null) => value && setTab(value)} className="min-h-0 min-w-0 flex-1 gap-0">
-        {candidates.length > 0 && (
-          <div className="px-4 pb-3 md:px-5">
-            <TabsList className="w-full">
-              <TabsTrigger value="new">{t("person.createNew")}</TabsTrigger>
-              <TabsTrigger value="link">{t("person.pickExisting")}</TabsTrigger>
-            </TabsList>
-          </div>
-        )}
+        <div className="px-4 pb-3 md:px-5">
+          <TabsList className="w-full">
+            <TabsTrigger value="new">{t("person.createNew")}</TabsTrigger>
+            <TabsTrigger value="unknown">{t("person.unknownTab")}</TabsTrigger>
+            {candidates.length > 0 && <TabsTrigger value="link">{t("person.pickExisting")}</TabsTrigger>}
+          </TabsList>
+        </div>
         <TabsContent value="new" className="flex min-h-0 flex-col">
           {target && <PersonForm key={`${target.type}-${target.personId}`} submitLabel={t("common.save")} onSubmit={(values) => onCreate(values, link)} />}
+        </TabsContent>
+        <TabsContent value="unknown" className="flex min-h-0 flex-col">
+          {target && (
+            <UnknownForm
+              key={`${target.type}-${target.personId}`}
+              several={target.type === "child"}
+              onSubmit={(count) => onCreateUnknown(count, link)}
+            />
+          )}
         </TabsContent>
         <TabsContent value="link" className="min-h-0 overflow-y-auto px-4 pb-4 md:px-5">
           <Command className="rounded-lg ring-1 ring-foreground/10">
@@ -100,7 +115,7 @@ export function RelativeDialog({
                 {candidates.map((p) => (
                   <CommandItem key={p.id} value={p.id} keywords={p.nicknames} onSelect={() => void onLink(p.id, link)}>
                     <PersonAvatar person={p} className="size-6 text-[10px]" />
-                    <span className="truncate">{p.name}</span>
+                    <span className="truncate">{nameOf(p)}</span>
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{lifespan(p)}</span>
                   </CommandItem>
                 ))}
@@ -110,5 +125,61 @@ export function RelativeDialog({
         </TabsContent>
       </Tabs>
     </FormSheet>
+  )
+}
+
+// Someone known to exist with nothing else known. Children can come several
+// at a time: a parent of three when only one is known.
+function UnknownForm({ several, onSubmit }: { several: boolean; onSubmit: (count: number) => Promise<void> }) {
+  const { t } = useT()
+  // The text as typed, so the field can be cleared while typing a new number.
+  const [countText, setCountText] = useState("1")
+  const parsed = Number.parseInt(countText, 10)
+  const count = Number.isNaN(parsed) ? 1 : Math.min(Math.max(parsed, 1), maxUnknown)
+  const [pending, setPending] = useState(false)
+  return (
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={async (event) => {
+        event.preventDefault()
+        setPending(true)
+        try {
+          await onSubmit(several ? count : 1)
+        } finally {
+          setPending(false)
+        }
+      }}
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-5 md:px-5">
+        <p className="text-sm text-muted-foreground">{t("person.unknownBody")}</p>
+        {several && (
+          <Field>
+            <FieldLabel htmlFor="unknown-count">{t("person.unknownCount")}</FieldLabel>
+            <div>
+              <Input
+                id="unknown-count"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={maxUnknown}
+                step={1}
+                className="w-24"
+                value={countText}
+                onChange={(e) => setCountText(e.target.value)}
+                onBlur={() => setCountText(String(count))}
+                aria-describedby="unknown-count-hint"
+              />
+            </div>
+            <FieldDescription id="unknown-count-hint">{t("person.unknownCountHint")}</FieldDescription>
+          </Field>
+        )}
+      </div>
+      <div className="flex shrink-0 justify-end border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] in-data-keyboard:pb-3 md:px-5">
+        <Button type="submit" disabled={pending} className="w-full md:w-auto">
+          {pending && <Spinner data-icon="inline-start" />}
+          {t("common.save")}
+        </Button>
+      </div>
+    </form>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cardNickname, initials } from "./person"
+import { cardNickname, initials, isUnnamed } from "./person"
 
 describe("initials", () => {
   it("takes the first and last word", () => {
@@ -36,5 +36,13 @@ describe("cardNickname", () => {
 
   it("is null without nicknames", () => {
     expect(cardNickname({ name: "Fatimah", nicknames: [] })).toBeNull()
+  })
+})
+
+describe("isUnnamed", () => {
+  it("is true only for a blank name", () => {
+    expect(isUnnamed({ name: "" })).toBe(true)
+    expect(isUnnamed({ name: "  " })).toBe(true)
+    expect(isUnnamed({ name: "Rina" })).toBe(false)
   })
 })

@@ -19,6 +19,15 @@ export type PersonView = {
   photoKey: string | null
 }
 
+// Most unknown children added in one go.
+export const maxUnknown = 20
+
+// Someone known to exist whose name isn't known. They're stored with a blank
+// name and every screen shows a stand-in instead.
+export function isUnnamed(person: Pick<PersonView, "name">): boolean {
+  return !person.name.trim()
+}
+
 // The nickname a tree card shows under the full name: the main one, unless
 // it only repeats words already in the name ("Budi" for "Budi Rahman").
 export function cardNickname(person: Pick<PersonView, "name" | "nicknames">): string | null {

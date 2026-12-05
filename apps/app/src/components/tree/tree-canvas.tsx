@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { HeartIcon, MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react"
 import { PersonAvatar } from "@/components/person-avatar"
+import { usePersonName } from "@/components/person-name"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useT } from "@/i18n/context"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
-import { cardNickname, lifespan } from "@/lib/person"
+import { cardNickname, isUnnamed, lifespan } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 import type { TreeView } from "@/lib/tree-view"
@@ -51,6 +52,7 @@ export function TreeCanvas({
   children?: ReactNode
 }) {
   const { t } = useT()
+  const nameOf = usePersonName()
   const kin = useMemo(() => kinshipFrom(family.index, family.people, focusId), [family, focusId])
   const { placed, lines, knots, depths, width, height } = useMemo(
     () => layoutTree(family, rootId, { focusId, below: display.below, formerPartners: display.formerPartners }),
@@ -439,7 +441,7 @@ export function TreeCanvas({
                 onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onSelect(id)}
                 // Only keyboard focus moves the view; a press already sees the card.
                 onFocus={(event) => event.currentTarget.matches(":focus-visible") && revealCard(id)}
-                title={person.name}
+                title={nameOf(person)}
                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
                 className={cn(
                   "absolute flex items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -449,7 +451,14 @@ export function TreeCanvas({
               >
                 <PersonAvatar person={person} className="size-8 text-xs" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] leading-tight font-medium">{person.name}</span>
+                  <span
+                    className={cn(
+                      "block truncate text-[13px] leading-tight font-medium",
+                      isUnnamed(person) && "font-normal text-muted-foreground",
+                    )}
+                  >
+                    {nameOf(person)}
+                  </span>
                   <span className="block truncate text-xs leading-tight text-muted-foreground">
                     {[nickname && `“${nickname}”`, label, display.years && lifespan(person)].filter(Boolean).join(" · ")}
                   </span>
