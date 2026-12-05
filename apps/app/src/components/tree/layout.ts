@@ -1,5 +1,5 @@
+import { eldestFirstIds } from "@/lib/age"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
-import { compareBirth } from "@/lib/person"
 import type { Family } from "./family"
 
 export const CARD_W = 184
@@ -44,7 +44,6 @@ function layoutDown(family: Family, rootId: string, focusId: string | undefined,
   const lines: Line[] = []
   const knots: Knot[] = []
   const used = new Set<string>()
-  const byBirth = (a: string, b: string) => compareBirth(family.byId.get(a)!, family.byId.get(b)!)
 
   type Unit = { id: string; partners: string[]; children: { unit: Unit; coParent: string | null }[]; width: number }
 
@@ -59,9 +58,11 @@ function layoutDown(family: Family, rootId: string, focusId: string | undefined,
       (p) => !used.has(p) && family.byId.has(p) && (formerPartners || p === focusId || !divorced(id, p)),
     )
     partners.forEach((p) => used.add(p))
-    const kids = (depth < maxDepth ? childIds(family.index, id) : [])
-      .filter((c) => !used.has(c) && family.byId.has(c))
-      .sort(byBirth)
+    const kids = eldestFirstIds(
+      family.index,
+      (depth < maxDepth ? childIds(family.index, id) : []).filter((c) => !used.has(c) && family.byId.has(c)),
+      family.byId,
+    )
     kids.forEach((k) => used.add(k))
     const children = kids.map((kid) => {
       used.delete(kid)
