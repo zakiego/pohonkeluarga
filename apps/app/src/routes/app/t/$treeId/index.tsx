@@ -30,7 +30,7 @@ import {
 import { setRootPerson } from "@/functions/trees"
 import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
-import { branchesAround } from "@/lib/branches"
+import { BOTH_SIDES, bothSides, branchesAround } from "@/lib/branches"
 import { errorKey } from "@/lib/error-message"
 import type { PersonView } from "@/lib/person"
 
@@ -74,10 +74,29 @@ function TreePage() {
     () => (focusId ? branchesAround(family.index, focusId, view.above) : []),
     [family, focusId, view.above],
   )
+  const both = useMemo(
+    () => (focusId ? bothSides(family.index, focusId, branches, (id) => family.byId.get(id)?.gender) : null),
+    [family, focusId, branches],
+  )
   // A branch picked for someone else stays when the new focus is in it too,
-  // so moving from a person to their sibling keeps the same side.
-  const rootId = branches.find((b) => b.rootId === search.branch)?.rootId ?? branches[0]?.rootId ?? focusId
-  const branchItems = useBranchItems(family, focusId ?? "", branches)
+  // so moving from a person to their sibling keeps the same side. Both sides
+  // opens by default when there are two: the focus belongs to each side as
+  // much as the other, and the single sides stay one tap away.
+  const picked = branches.find((b) => b.rootId === search.branch)?.rootId
+  const showBoth = both !== null && (search.branch === BOTH_SIDES || !picked)
+  const rootId = picked ?? branches[0]?.rootId ?? focusId
+  const branch = showBoth ? BOTH_SIDES : rootId
+  const sides = useMemo(
+    () =>
+      showBoth && both
+        ? {
+            left: { rootId: both.left.rootId, viaId: both.left.viaId },
+            right: { rootId: both.right.rootId, viaId: both.right.viaId },
+          }
+        : null,
+    [showBoth, both],
+  )
+  const branchItems = useBranchItems(family, focusId ?? "", branches, both)
   const pickBranch = (branch: string) =>
     void navigate({ search: (prev) => ({ ...prev, branch }), replace: true, resetScroll: false })
   const [selected, setSelected] = useState<string | null>(null)
@@ -141,12 +160,12 @@ function TreePage() {
         <DevDataToggle />
         <div className="relative min-h-[calc(100dvh-3.5rem)] flex-1">
           {focusId ? (
-            <TreeCanvas family={family} focusId={focusId} rootId={rootId!} display={view} selectedId={selected} onSelect={setSelected}>
+            <TreeCanvas family={family} focusId={focusId} rootId={rootId!} sides={sides} display={view} selectedId={selected} onSelect={setSelected}>
               <ViewSettings
                 view={view}
                 onChange={setView}
                 branches={branchItems}
-                branch={rootId!}
+                branch={branch!}
                 onBranchChange={pickBranch}
               />
             </TreeCanvas>

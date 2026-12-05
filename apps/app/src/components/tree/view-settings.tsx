@@ -56,8 +56,9 @@ type Props = {
   onChange: (next: TreeView) => void
   // The sides of the family to switch between, shown when there's a choice.
   branches: BranchItem[]
+  // A branch's top person, or BOTH_SIDES.
   branch: string
-  onBranchChange: (rootId: string) => void
+  onBranchChange: (branch: string) => void
 }
 
 // The View button on the canvas. A popover on a wide screen, a bottom sheet
@@ -177,8 +178,12 @@ function Controls({ view, onChange, branches, branch, onBranchChange }: Props) {
                         <span className="line-clamp-2 break-words">{item.label}</span>
                       </FieldTitle>
                       {/* Two lines up one parent read the same, so the one on top tells them apart. */}
-                      {item.short !== item.label && (
-                        <FieldDescription className="line-clamp-2 break-words">{t("tree.from", { name: item.top })}</FieldDescription>
+                      {item.hint ? (
+                        <FieldDescription className="line-clamp-2 break-words">{item.hint}</FieldDescription>
+                      ) : (
+                        item.short !== item.label && (
+                          <FieldDescription className="line-clamp-2 break-words">{t("tree.from", { name: item.top })}</FieldDescription>
+                        )
                       )}
                     </FieldContent>
                     <RadioGroupItem value={item.value} id={`tree-branch-${item.value}`} />

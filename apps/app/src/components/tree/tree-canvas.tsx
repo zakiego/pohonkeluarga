@@ -11,7 +11,7 @@ import { cardNickname, isUnnamed, lifespan } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 import type { TreeView } from "@/lib/tree-view"
-import { CARD_H, CARD_W, ROW_GAP, layoutTree } from "./layout"
+import { CARD_H, CARD_W, ROW_GAP, layoutBothSides, layoutTree, type SidesToJoin } from "./layout"
 
 type View = { x: number; y: number; scale: number }
 
@@ -35,6 +35,7 @@ export function TreeCanvas({
   family,
   focusId,
   rootId,
+  sides,
   display,
   selectedId,
   onSelect,
@@ -44,6 +45,8 @@ export function TreeCanvas({
   focusId: string
   // The top of the branch to draw, from branchesAround.
   rootId: string
+  // The father's and mother's branches to draw side by side instead, from bothSides.
+  sides?: SidesToJoin | null
   // What the viewer chose to see: generations, partners, card details.
   display: TreeView
   selectedId: string | null
@@ -54,10 +57,10 @@ export function TreeCanvas({
   const { t } = useT()
   const nameOf = usePersonName()
   const kin = useMemo(() => kinshipFrom(family.index, family.people, focusId), [family, focusId])
-  const { placed, lines, knots, depths, width, height } = useMemo(
-    () => layoutTree(family, rootId, { focusId, below: display.below, formerPartners: display.formerPartners }),
-    [family, rootId, focusId, display.below, display.formerPartners],
-  )
+  const { placed, lines, knots, depths, width, height } = useMemo(() => {
+    const options = { focusId, below: display.below, formerPartners: display.formerPartners }
+    return sides ? layoutBothSides(family, sides, options) : layoutTree(family, rootId, options)
+  }, [family, rootId, sides, focusId, display.below, display.formerPartners])
   const viewport = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const dots = useRef<HTMLDivElement>(null)
