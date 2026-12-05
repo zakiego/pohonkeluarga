@@ -41,8 +41,8 @@ jobs:
       - name: Build the site and the app
         run: bash scripts/build.sh
 
-  # The desktop app (apps/desktop): the sign-in screen's typecheck, and the Go
-  # side's vet and tests.
+  # The desktop app (apps/desktop): its Go vet and tests, and its copy of the
+  # web app's messages.
   desktop:
     name: Desktop
     runs-on: ubuntu-latest
@@ -56,13 +56,10 @@ jobs:
         with:
           go-version-file: apps/desktop/go.mod
           cache-dependency-path: apps/desktop/go.sum
-      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsc -p tsconfig.json
+      - run: node scripts/messages.ts --check
       - run: go vet ./...
       - run: go test ./...
 

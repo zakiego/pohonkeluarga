@@ -75,9 +75,9 @@ func requestCode(ctx context.Context, client *http.Client, server string) (devic
 	return dc, nil
 }
 
-// pollToken waits for the person to approve dc. It returns the cookies the
-// token response sets, which sign the web app in.
-func pollToken(ctx context.Context, client *http.Client, server string, dc deviceCode) ([]*http.Cookie, error) {
+// pollToken waits for the person to approve dc and returns the session token,
+// which the app sends as a bearer token.
+func pollToken(ctx context.Context, client *http.Client, server string, dc deviceCode) (string, error) {
 	interval := time.Duration(max(dc.Interval, 1)) * time.Second
 	deadline := time.Now().Add(time.Duration(max(dc.ExpiresIn, 1)) * time.Second)
 	body := map[string]string{
@@ -88,26 +88,29 @@ func pollToken(ctx context.Context, client *http.Client, server string, dc devic
 	for {
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return "", ctx.Err()
 		case <-time.After(interval):
 		}
 		if time.Now().After(deadline) {
-			return nil, errExpired
+			return "", errExpired
 		}
 		resp, err := postJSON(ctx, client, server+"/api/auth/device/token", body)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				return "", ctx.Err()
 			}
 			continue // a dropped connection; try again on the next tick
 		}
 		if resp.StatusCode == http.StatusOK {
-			cookies := resp.Cookies()
-			resp.Body.Close()
-			if len(cookies) == 0 {
-				return nil, errOutdated
+			var tok struct {
+				AccessToken string `json:"access_token"`
 			}
-			return cookies, nil
+			err := json.NewDecoder(resp.Body).Decode(&tok)
+			resp.Body.Close()
+			if err != nil || tok.AccessToken == "" {
+				return "", errOutdated
+			}
+			return tok.AccessToken, nil
 		}
 		var e oauthError
 		_ = json.NewDecoder(resp.Body).Decode(&e)
@@ -117,14 +120,14 @@ func pollToken(ctx context.Context, client *http.Client, server string, dc devic
 		case "slow_down":
 			interval += 2 * time.Second
 		case "access_denied":
-			return nil, errDenied
+			return "", errDenied
 		case "expired_token", "invalid_grant":
-			return nil, errExpired
+			return "", errExpired
 		default:
 			if resp.StatusCode >= 500 {
 				continue
 			}
-			return nil, fmt.Errorf("device token: %s %s", resp.Status, e.Error)
+			return "", fmt.Errorf("device token: %s %s", resp.Status, e.Error)
 		}
 	}
 }
