@@ -50,7 +50,7 @@ Open `http://localhost:4817/signup`, create an account, and start a tree. The [q
 | `DATABASE_AUTH_TOKEN` | | The token for a libSQL server |
 | `SIGNUP` | `open` | `invite` allows only emails with a pending invite |
 
-`env.example` has the same list. [Configuration](https://pohonkeluarga.zakiego.com/docs/configuration) has the details.
+Any of them can be read from a file with a `_FILE` suffix, for Docker secrets. `env.example` has the same list. [Configuration](https://pohonkeluarga.zakiego.com/docs/configuration) has the details.
 
 ## Deployment
 

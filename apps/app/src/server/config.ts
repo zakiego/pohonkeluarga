@@ -1,7 +1,13 @@
+import { readFileSync } from "node:fs"
+
 // Every setting the server reads, in one place. README "Configuration" lists
 // them for people running the app.
 
+// A setting from the environment, or from the file named by <NAME>_FILE, so
+// secrets can come in as Docker secrets instead of plain variables.
 function read(name: string): string | undefined {
+  const file = process.env[`${name}_FILE`]?.trim()
+  if (file) return readFileSync(file, "utf8").trim() || undefined
   const value = process.env[name]?.trim()
   return value ? value : undefined
 }
@@ -23,9 +29,4 @@ export const config = {
   authSecret: () => required("AUTH_SECRET", "dev-only-secret-change-me-dev-only-secret"),
   // "open": anyone can sign up. "invite": only emails with a pending invite.
   signup: (): "open" | "invite" => (read("SIGNUP") === "invite" ? "invite" : "open"),
-  // Where photos go: a folder on disk, or a Lumbung bucket when LUMBUNG_URL is set.
-  photosDir: () => read("PHOTOS_DIR") ?? "./data/photos",
-  lumbungUrl: () => read("LUMBUNG_URL"),
-  lumbungToken: () => read("LUMBUNG_TOKEN"),
-  lumbungBucket: () => read("LUMBUNG_BUCKET") ?? "pohonkeluarga-photos",
 }

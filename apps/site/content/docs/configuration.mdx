@@ -21,3 +21,5 @@ SIGNUP=open
 | `DATABASE_AUTH_TOKEN` | No | | The token for a libSQL server |
 | `SIGNUP` | No | `open` | `invite` limits sign-up to emails with a pending invite |
 | `PORT` | No | `3000` | The port inside the container |
+
+Any of these can come from a file instead: set the name with `_FILE` on the end to the file's path. With Docker secrets that's `AUTH_SECRET_FILE=/run/secrets/auth-secret` and `DATABASE_AUTH_TOKEN_FILE=/run/secrets/database-token`.
