@@ -10,7 +10,7 @@ apps/app     the product: TanStack Start (React, server functions), Drizzle on l
 apps/site    the landing page and the docs (Next.js static export with Fumadocs),
              copied into the app's public assets at build time so one server serves both
 docs/        design contracts and the style docs
-scripts/     worktree setup and cleanup, the style check, the release script
+scripts/     the combined build (build.sh), worktree setup and cleanup, the style check, the release script
 ```
 
 ## Rules
@@ -34,6 +34,10 @@ Never rename or edit a migration that has shipped. Add a new one.
 
 Tree data is private. A server function that reads or writes a tree calls `requireTreeRole(treeId, role)` from `apps/app/src/server/access.ts` first. Nothing reads a tree by id without it.
 
+### One set of rules for the app and agents
+
+`apps/app/src/server/people.ts` holds the rules for reading and changing people and links. The server functions (`src/functions/`) and the MCP tools (`src/server/mcp.ts`) both call it after an access check, so a rule changes in one place. A new or changed MCP tool also updates `apps/site/content/docs/mcp.mdx`.
+
 ### Copy lives in the message files
 
 Every string a person reads in the app lives in `apps/app/src/i18n/messages/id.ts` and `en.ts`, with the same keys. `id` is the default locale. `messages.test.ts` fails when the two disagree.
@@ -45,8 +49,7 @@ CI (`.github/workflows/ci.yml`) runs these on every push and pull request. Run t
 ```bash
 cd apps/app && pnpm exec tsc --noEmit      # app typecheck
 cd apps/app && pnpm exec vitest run        # app tests
-cd apps/app && pnpm exec vite build        # app build
-cd apps/site && pnpm exec next build       # site build
+bash scripts/build.sh                      # site build, then the app with the site inside
 bash scripts/check-style.sh                # writing rules, from the root
 node scripts/release.ts check              # changelog and version agree
 node scripts/release.ts suggest            # the bump Unreleased calls for

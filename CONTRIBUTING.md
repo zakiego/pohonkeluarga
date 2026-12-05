@@ -9,8 +9,8 @@ See [Development](README.md#development) in the README. In short: Node 24 and pn
 ## Before you open a PR
 
 ```bash
-cd apps/app && pnpm exec tsc --noEmit && pnpm exec vitest run && pnpm exec vite build
-cd apps/site && pnpm exec next build
+cd apps/app && pnpm exec tsc --noEmit && pnpm exec vitest run
+bash scripts/build.sh
 bash scripts/check-style.sh
 node scripts/release.ts check
 ```

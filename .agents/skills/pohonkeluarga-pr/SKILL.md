@@ -8,13 +8,12 @@ description: Open a pull request in zakiego/pohonkeluarga the repo's way. Branch
 ## Before pushing
 
 1. The branch is based on `origin/main`, and the PR targets `main`.
-2. Commits are Conventional Commits, one logical change each, tests passing at every commit (`docs/style/git.md`). Scopes in use: `app`, `db`, `auth`, `i18n`, `site`, `docker`, `ci`. Breaking changes get `!`.
+2. Commits are Conventional Commits, one logical change each, tests passing at every commit (`docs/style/git.md`). Scopes in use: `app`, `db`, `auth`, `i18n`, `mcp`, `site`, `docker`, `ci`. Breaking changes get `!`.
 3. Run the checks for every package the diff touches (find them with `git diff --name-only origin/main...`):
    ```bash
    cd apps/app && pnpm exec tsc --noEmit      # app typecheck
    cd apps/app && pnpm exec vitest run        # app tests
-   cd apps/app && pnpm exec vite build        # app build
-   cd apps/site && pnpm exec next build       # site build
+   bash scripts/build.sh                      # site build, then the app with the site inside
    bash scripts/check-style.sh
    ```
 4. Changelog: if the change is user-visible, `## Unreleased` in `apps/site/content/docs/changelog.mdx` has its line (`pohonkeluarga-changelog`), one short sentence. `node scripts/release.ts check` passes. Don't bump the version in the PR: that happens in the release PR (`pohonkeluarga-release`).
