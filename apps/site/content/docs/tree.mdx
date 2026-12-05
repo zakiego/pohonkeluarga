@@ -7,6 +7,7 @@ The tree page draws one branch of the family at a time: an ancestor of the perso
 
 - Generations run top to bottom, labeled Generasi 1, 2, 3 on the left.
 - Partners sit side by side, joined by a short line with a heart. A faded heart means the marriage ended in divorce.
+- Parents who never married still sit side by side, joined by a line with no heart, so their child hangs from both.
 - A solid green line joins a biological parent to a child. A dashed line means adopted or step.
 - The person in the center has a green ring. Pick someone else with **Jadikan pusat** (Center here) on their card.
 
@@ -39,7 +40,26 @@ The same panel, **Tampilan** (View), changes what the canvas draws. On a phone i
 
 Tap a card to open its details. Editors and owners see **Tambah orang tua**, **Tambah pasangan** and **Tambah anak** (add parent, partner, child). Each one either creates a new person or links someone who's already in the tree.
 
-The app refuses links that can't be true: a person can't be their own ancestor, and someone has at most two biological parents. Adopted and step parents can be added on top.
+When adding a parent or child, pick **Kandung**, **Angkat** or **Tiri** (biological, adopted, step). When adding a partner, pick **Menikah**, **Bercerai** or **Ditinggal wafat** (married, divorced, widowed).
+
+## Changing a link
+
+Each parent, partner and child in the details panel has a menu with **Ubah hubungan** (edit link) and **Hapus hubungan** (remove link).
+
+- For a parent or child, edit changes the kind: biological, adopted or step.
+- For a partner, edit sets the status, the wedding date and, once it has ended, the end date.
+
+## What the app refuses
+
+Some links can't be true, so the app turns them down with a message:
+
+- A person can't be their own ancestor.
+- Someone has at most two biological parents. Adopted and step parents can be added on top.
+- A biological parent is born before their child. Adopted and step parents can be any age.
+- A parent, grandparent, child or sibling can't be a partner. Cousins can. This holds in both orders: once two people are married, neither can be linked as the other's parent, and they can't be given the same biological parent.
+- A marriage can't end before it starts, and nobody dies before they're born.
+
+A date that's too vague to compare, like `1950` against `1950-06`, is never refused.
 
 ## Dates
 

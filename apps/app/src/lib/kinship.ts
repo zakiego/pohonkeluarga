@@ -1,5 +1,6 @@
 import { compareAge, fullSiblings } from "./age"
 import { childIds, parentIds, partnerIds, type FamilyIndex } from "./family"
+import { parsePartialDate } from "./partial-date"
 
 // How each person is related to the one the tree is centered on, named the
 // way an Indonesian family says it: Kakek, Om, Sepupu, Besan. The kind is a
@@ -19,6 +20,11 @@ export type Kin =
   | "older_sibling"
   | "younger_sibling"
   | "sibling"
+  | "twin"
+  | "half_sibling_paternal"
+  | "half_sibling_maternal"
+  | "half_sibling"
+  | "step_sibling"
   | "uncle_aunt"
   | "great_uncle_aunt"
   | "nephew_niece"
@@ -65,16 +71,54 @@ function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Step[]>
   return paths
 }
 
-function classify(path: Step[], person: KinPerson, focus: KinPerson, partnershipEnded: boolean, sameParents: boolean): Kin {
+// Parents who count by blood or by law: biological and adopted, not step.
+function realParents(index: FamilyIndex, id: string): Map<string, string> {
+  return new Map((index.parentsOf.get(id) ?? []).filter((l) => l.kind !== "step").map((l) => [l.parentId, l.kind]))
+}
+
+// Two people with a parent in common. Twins share a full birth date. Half
+// siblings share one parent while each has a different other one on record,
+// so a sibling with a missing parent is never called half. Step siblings are
+// joined only through a step link.
+function siblingKind(index: FamilyIndex, person: KinPerson, focus: KinPerson, genderOf: (id: string) => string): Kin {
+  const mine = realParents(index, focus.id)
+  const theirs = realParents(index, person.id)
+  const shared = [...mine.keys()].filter((id) => theirs.has(id))
+  if (shared.length === 0) return "step_sibling"
+  // Half comes first: two wives can give birth on the same day.
+  if (shared.length === 1 && mine.size >= 2 && theirs.size >= 2) {
+    const gender = genderOf(shared[0]!)
+    return gender === "male" ? "half_sibling_paternal" : gender === "female" ? "half_sibling_maternal" : "half_sibling"
+  }
+  const a = parsePartialDate(focus.birthDate)
+  const b = parsePartialDate(person.birthDate)
+  if (a?.day && b?.day && a.year === b.year && a.month === b.month && a.day === b.day) return "twin"
+  const age = compareAge(person, focus, fullSiblings(index, person.id, focus.id))
+  return age === null ? "sibling" : age < 0 ? "older_sibling" : "younger_sibling"
+}
+
+type Context = {
+  index: FamilyIndex
+  focus: KinPerson
+  partnershipEnded: boolean
+  genderOf: (id: string) => string
+  // The kind of the one parent link a single up or down step went through.
+  linkKind: string | null
+}
+
+function classify(path: Step[], person: KinPerson, ctx: Context): Kin {
+  const { focus, partnershipEnded } = ctx
   const p = path.join("")
   if (p === "") return "self"
+  if (p === "u" && ctx.linkKind === "step") return "step_parent"
+  if (p === "d" && ctx.linkKind === "step") return "step_child"
   if (/^u+$/.test(p)) return (["parent", "grandparent", "great_grandparent"] as const)[p.length - 1] ?? "ancestor"
   if (/^d+$/.test(p)) return (["child", "grandchild", "great_grandchild"] as const)[p.length - 1] ?? "descendant"
   switch (p) {
-    case "ud": {
-      const age = compareAge(person, focus, sameParents)
-      return age === null ? "sibling" : age < 0 ? "older_sibling" : "younger_sibling"
-    }
+    case "ud":
+      return siblingKind(ctx.index, person, focus, ctx.genderOf)
+    case "upd":
+      return "step_sibling"
     // A partner's uncle and nephew are called Om and Keponakan too.
     case "uud":
     case "uudp":
@@ -116,17 +160,26 @@ export function kinshipFrom(
   const result = new Map<string, Kin>()
   if (!focus) return result
   const paths = shortestPaths(index, focusId)
+  const genders = new Map(people.map((p) => [p.id, p.gender]))
+  const genderOf = (id: string) => genders.get(id) ?? "unknown"
   for (const person of people) {
     const path = paths.get(person.id)
     if (!path) continue
     let ended = false
+    let linkKind: string | null = null
     if (path.length === 1 && path[0] === "p") {
       const link = (index.partnersOf.get(focusId) ?? []).find(
         (l) => l.personAId === person.id || l.personBId === person.id,
       )
       ended = Boolean(link?.endReason === "divorced")
     }
-    result.set(person.id, classify(path, person, focus, ended, fullSiblings(index, person.id, focus.id)))
+    if (path.length === 1 && path[0] === "u") {
+      linkKind = (index.parentsOf.get(focusId) ?? []).find((l) => l.parentId === person.id)?.kind ?? null
+    }
+    if (path.length === 1 && path[0] === "d") {
+      linkKind = (index.childrenOf.get(focusId) ?? []).find((l) => l.childId === person.id)?.kind ?? null
+    }
+    result.set(person.id, classify(path, person, { index, focus, partnershipEnded: ended, genderOf, linkKind }))
   }
   return result
 }

@@ -18,10 +18,15 @@ Pohon Keluarga uses [semantic versioning](https://semver.org). Each release is a
 - Added: A birth order field (Anak ke-) sorts siblings and picks Kakak or Adik when birth dates are unknown. Adds a migration. ([#13](https://github.com/zakiego/pohonkeluarga/pull/13))
 - Changed: A person can have several nicknames, the first one shows on the tree card, and search matches any of them. ([#7](https://github.com/zakiego/pohonkeluarga/pull/7))
 - Fixed: Birth order only ranks siblings with the same parents, and the sibling order on the tree matches Kakak and Adik. ([#15](https://github.com/zakiego/pohonkeluarga/pull/15))
+- Fixed: Two married people can't later be linked as parent and child or given the same biological parent. ([#17](https://github.com/zakiego/pohonkeluarga/pull/17))
+- Fixed: A step parent on one of two full siblings no longer turns off their birth order. ([#17](https://github.com/zakiego/pohonkeluarga/pull/17))
 - Fixed: Long links in notes wrap inside the person panel, and initials skip titles, degrees and emoji. ([#10](https://github.com/zakiego/pohonkeluarga/pull/10))
 - Fixed: Birth and death years below 100 keep their value instead of turning into 19xx. ([#10](https://github.com/zakiego/pohonkeluarga/pull/10))
 - Fixed: The add relative dialog fits a phone screen, with no empty gap above the list. ([#10](https://github.com/zakiego/pohonkeluarga/pull/10))
 - Changed: Dates take a day, a month and a year in their own fields, and the person form opens as a bottom sheet on phones with Save always in reach. ([#9](https://github.com/zakiego/pohonkeluarga/pull/9))
+- Added: Mark a parent or child as adopted or step, and a marriage as divorced or widowed with its dates, when adding a relative or later from the link menu. ([#16](https://github.com/zakiego/pohonkeluarga/pull/16))
+- Added: Twins, half siblings (seayah, seibu) and step siblings get their own kinship names. ([#16](https://github.com/zakiego/pohonkeluarga/pull/16))
+- Changed: The app refuses impossible links: a parent younger than their child, a parent or sibling as a partner, a marriage ending before it starts, a death before birth. ([#16](https://github.com/zakiego/pohonkeluarga/pull/16))
 
 ### Tree
 
@@ -32,9 +37,11 @@ Pohon Keluarga uses [semantic versioning](https://semver.org). Each release is a
 - Changed: The tree page has one top bar with the tree's name, and the View panel opens as a bottom sheet on phones with clearer choices. ([#19](https://github.com/zakiego/pohonkeluarga/pull/19))
 - Changed: The zoom buttons stack in the corner, so the legend takes one line on a phone. ([#19](https://github.com/zakiego/pohonkeluarga/pull/19))
 - Changed: Dragging and pinching the tree on a phone is smooth, and a flick keeps it gliding. ([#6](https://github.com/zakiego/pohonkeluarga/pull/6))
+- Changed: Tree cards show the full name, with the main nickname under it. ([#18](https://github.com/zakiego/pohonkeluarga/pull/18))
 - Fixed: A slow drag on the tree moves it right away instead of waiting for a faster swipe. ([#8](https://github.com/zakiego/pohonkeluarga/pull/8))
 - Fixed: A third or fourth partner links with an arc, so hearts and child lines land on the right person. ([#10](https://github.com/zakiego/pohonkeluarga/pull/10))
 - Fixed: Pinching the header or zoom buttons on a phone no longer zooms the page and hides the controls, leaving only the tree. ([#11](https://github.com/zakiego/pohonkeluarga/pull/11))
+- Fixed: A child of parents who never married shows both parents on the tree, and a remarried mother's child hangs from the biological father. ([#16](https://github.com/zakiego/pohonkeluarga/pull/16))
 
 ### Sharing
 
@@ -45,6 +52,7 @@ Pohon Keluarga uses [semantic versioning](https://semver.org). Each release is a
 
 - Added: An MCP server at /api/mcp with personal tokens, for reading trees and adding relatives. ([#2](https://github.com/zakiego/pohonkeluarga/pull/2))
 - Added: The MCP tool `update_partnership` changes a linked marriage, and `get_person` shows each partner's dates and end reason. ([#12](https://github.com/zakiego/pohonkeluarga/pull/12))
+- Added: The MCP tool `update_parent_link` changes a link's kind, `add_person` takes a link kind or end reason, and `get_person` shows each parent and child link kind. ([#16](https://github.com/zakiego/pohonkeluarga/pull/16))
 
 ### Accounts
 

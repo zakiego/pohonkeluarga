@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast"
 import { buildFamily } from "@/components/tree/family"
 import { PersonForm, type PersonFormValues } from "@/components/tree/person-form"
 import { PersonSheet, type LinkRef } from "@/components/tree/person-sheet"
+import { LinkForm, type LinkTarget } from "@/components/tree/link-form"
 import { RelativeDialog, type RelativeType } from "@/components/tree/relative-dialog"
 import { useBranchItems } from "@/components/tree/branch-items"
 import { TreeCanvas } from "@/components/tree/tree-canvas"
@@ -21,6 +22,8 @@ import {
   getTreeData,
   removeParentLink,
   removePartnership,
+  updateParentLink,
+  updatePartnership,
   updatePerson,
 } from "@/functions/people"
 import { setRootPerson } from "@/functions/trees"
@@ -80,6 +83,7 @@ function TreePage() {
   const [editing, setEditing] = useState<PersonView | null>(null)
   const [creating, setCreating] = useState(false)
   const [relative, setRelative] = useState<{ type: RelativeType; personId: string } | null>(null)
+  const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null)
 
   async function run<T>(action: () => Promise<T>, success?: string): Promise<{ ok: true; value: T } | { ok: false }> {
     try {
@@ -171,6 +175,7 @@ function TreePage() {
           }}
           onEdit={setEditing}
           onAddRelative={(type, personId) => setRelative({ type, personId })}
+          onEditLink={setLinkTarget}
           onRemoveLink={async (link: LinkRef) => {
             await run(() =>
               link.kind === "parent"
@@ -212,30 +217,49 @@ function TreePage() {
           family={family}
           target={relative}
           onClose={() => setRelative(null)}
-          onCreate={async (values) => {
+          onCreate={async (values, link) => {
             if (!relative) return
-            const created = await run(() => createPerson({ data: { treeId, person: toFields(values), relation: relative } }))
+            const relation =
+              relative.type === "partner"
+                ? { ...relative, endReason: link.status === "married" ? null : link.status }
+                : { ...relative, kind: link.kind }
+            const created = await run(() => createPerson({ data: { treeId, person: toFields(values), relation } }))
             if (created.ok) {
               setRelative(null)
               setSelected(relative.personId)
             }
           }}
-          onLink={async (otherId) => {
+          onLink={async (otherId, link) => {
             if (!relative) return
             const { type, personId } = relative
             const done = await run(() =>
               type === "partner"
-                ? addPartnership({ data: { treeId, personId, partnerId: otherId } })
+                ? addPartnership({
+                    data: { treeId, personId, partnerId: otherId, endReason: link.status === "married" ? null : link.status },
+                  })
                 : addParentLink({
                     data: {
                       treeId,
                       parentId: type === "parent" ? otherId : personId,
                       childId: type === "parent" ? personId : otherId,
-                      kind: "biological",
+                      kind: link.kind,
                     },
                   }),
             )
             if (done.ok) setRelative(null)
+          }}
+        />
+
+        <LinkForm
+          target={linkTarget}
+          onClose={() => setLinkTarget(null)}
+          onSaveParent={async (linkId, kind) => {
+            const done = await run(() => updateParentLink({ data: { treeId, linkId, kind } }), t("person.saved"))
+            if (done.ok) setLinkTarget(null)
+          }}
+          onSavePartner={async (partnershipId, values) => {
+            const done = await run(() => updatePartnership({ data: { treeId, partnershipId, ...values } }), t("person.saved"))
+            if (done.ok) setLinkTarget(null)
           }}
         />
       </main>

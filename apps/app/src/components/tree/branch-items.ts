@@ -2,7 +2,6 @@ import { useT } from "@/i18n/context"
 import type { Branch } from "@/lib/branches"
 import { parentIds } from "@/lib/family"
 import { kinshipKey } from "@/lib/kinship"
-import { shortName } from "@/lib/person"
 import type { Family } from "./family"
 
 export type BranchItem = {
@@ -30,7 +29,7 @@ export function useBranchItems(family: Family, focusId: string, branches: Branch
     return t("tree.sideOf", { relation: t(kinshipKey(kind, via.gender)) })
   }
   const sides = branches.map((b) => side(b.viaId))
-  const name = (id: string) => shortName(family.byId.get(id)!)
+  const name = (id: string) => family.byId.get(id)!.name
   return branches.map((branch, i) => {
     const twins = branches.filter((_, j) => sides[j] === sides[i])
     const label = twins.some((b) => b.viaId !== branch.viaId) ? `${sides[i]} · ${name(branch.viaId)}` : sides[i]!

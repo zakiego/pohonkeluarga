@@ -38,13 +38,9 @@ export const addParentLink = createServerFn({ method: "POST" })
 
 export const updateParentLink = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), linkId: z.string(), kind: people.parentKind }))
-  .handler(async ({ data }) => {
-    const { db } = await requireTreeRole(data.treeId, "editor")
-    await db
-      .update(parentChild)
-      .set({ kind: data.kind })
-      .where(and(eq(parentChild.id, data.linkId), eq(parentChild.treeId, data.treeId)))
-  })
+  .handler(async ({ data }) =>
+    people.updateParentLink(await requireTreeRole(data.treeId, "editor"), data.treeId, data.linkId, data.kind),
+  )
 
 export const removeParentLink = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), linkId: z.string() }))

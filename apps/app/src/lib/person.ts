@@ -5,7 +5,7 @@ import { parsePartialDate } from "./partial-date"
 export type PersonView = {
   id: string
   name: string
-  // Main nickname first. Empty when the family uses the full name.
+  // Main nickname first. The tree card shows it under the full name.
   nicknames: string[]
   gender: "male" | "female" | "unknown"
   birthDate: string | null
@@ -19,9 +19,13 @@ export type PersonView = {
   photoKey: string | null
 }
 
-// The name the tree card shows: the main nickname, else the full name.
-export function shortName(person: Pick<PersonView, "name" | "nicknames">): string {
-  return person.nicknames[0] ?? person.name
+// The nickname a tree card shows under the full name: the main one, unless
+// it only repeats words already in the name ("Budi" for "Budi Rahman").
+export function cardNickname(person: Pick<PersonView, "name" | "nicknames">): string | null {
+  const main = person.nicknames[0]
+  if (!main) return null
+  const words = new Set(person.name.toLocaleLowerCase().split(/[\s,]+/))
+  return main.toLocaleLowerCase().split(/\s+/).every((word) => words.has(word)) ? null : main
 }
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })

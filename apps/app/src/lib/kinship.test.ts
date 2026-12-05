@@ -39,9 +39,9 @@ describe("kinship edge cases", () => {
 
   it("calls a sibling Saudara when a birth date is missing", () => {
     expect(kinshipFrom(index, demoPeople, "bagas").get("aditya")).toBe("older_sibling")
-    expect(kinshipFrom(index, demoPeople, "rizky").get("putri")).toBe("younger_sibling")
-    const noDate = demoPeople.map((person) => (person.id === "putri" ? { ...person, birthDate: null } : person))
-    expect(kinshipFrom(index, noDate, "rizky").get("putri")).toBe("sibling")
+    expect(kinshipFrom(index, demoPeople, "budi").get("rina")).toBe("younger_sibling")
+    const noDate = demoPeople.map((person) => (person.id === "rina" ? { ...person, birthDate: null } : person))
+    expect(kinshipFrom(index, noDate, "budi").get("rina")).toBe("sibling")
   })
 
   it("uses birth order for Kakak and Adik when dates are missing", () => {
@@ -69,7 +69,8 @@ describe("kinship edge cases", () => {
       { id: "x", gender: "male", birthDate: null, birthOrder: 2 },
       { id: "y", gender: "female", birthDate: null, birthOrder: 1 },
     ]
-    expect(kinshipFrom(halves, people, "x").get("y")).toBe("sibling")
+    // Seayah, never Kakak from y's birth order 1.
+    expect(kinshipFrom(halves, people, "x").get("y")).toBe("half_sibling_paternal")
   })
 
   it("agrees with the sort when only one sibling has a birth order", () => {
@@ -77,6 +78,11 @@ describe("kinship edge cases", () => {
       person.id === "bagas" ? { ...person, birthDate: "2015", birthOrder: null } : person.id === "aditya" ? { ...person, birthDate: "2018", birthOrder: 1 } : person,
     )
     expect(kinshipFrom(index, people, "aditya").get("bagas")).toBe("older_sibling")
+  })
+
+  it("names a sibling through one shared father as seayah", () => {
+    expect(kinshipFrom(index, demoPeople, "rizky").get("putri")).toBe("half_sibling_paternal")
+    expect(kinshipFrom(index, demoPeople, "putri").get("rizky")).toBe("half_sibling_paternal")
   })
 
   it("names a partner's nephew and uncle like one's own", () => {
@@ -88,5 +94,68 @@ describe("kinship edge cases", () => {
   it("builds a gendered message key", () => {
     expect(kinshipKey("parent", "female")).toBe("kin.parent_f")
     expect(kinshipKey("cousin", "unknown")).toBe("kin.cousin_u")
+  })
+})
+
+describe("kinship in blended families", () => {
+  const person = (id: string, gender: string, birthDate: string | null = null) => ({ id, gender, birthDate })
+  const link = (parentId: string, childId: string, kind = "biological") => ({ id: `${parentId}-${childId}`, parentId, childId, kind })
+  const couple = (a: string, b: string) => ({ id: `${a}-${b}`, personAId: a, personBId: b, startDate: null, endDate: null, endReason: null })
+  // mom had kid with dad, then remarried stepdad, who has his own son.
+  // mom and stepdad then had baby. twinA and twinB share a full birth date.
+  const people = [
+    person("mom", "female"),
+    person("dad", "male"),
+    person("stepdad", "male"),
+    person("kid", "female", "2005-02-01"),
+    person("stepson", "male", "2004"),
+    person("baby", "male", "2015"),
+    person("twinA", "female", "2010-03-04"),
+    person("twinB", "male", "2010-03-04"),
+    person("loner", "female", "2012"),
+    person("wife2", "female"),
+    person("sameDay", "male", "2010-03-04"),
+  ]
+  const links = [
+    link("mom", "kid"),
+    link("dad", "kid"),
+    link("stepdad", "stepson"),
+    link("stepdad", "kid", "step"),
+    link("mom", "baby"),
+    link("stepdad", "baby"),
+    link("dad", "twinA"),
+    link("dad", "twinB"),
+    link("dad", "loner"),
+    link("mom", "twinA"),
+    link("mom", "twinB"),
+    link("dad", "sameDay"),
+    link("wife2", "sameDay"),
+  ]
+  const index = indexFamily(links, [couple("mom", "stepdad")])
+  const kin = (from: string, to: string) => kinshipFrom(index, people, from).get(to)
+
+  it("names twins", () => {
+    expect(kin("twinA", "twinB")).toBe("twin")
+  })
+
+  it("names a co-wife's child born the same day as seayah, not a twin", () => {
+    expect(kin("twinA", "sameDay")).toBe("half_sibling_paternal")
+  })
+
+  it("names a mother's child by another father as seibu", () => {
+    expect(kin("kid", "baby")).toBe("half_sibling_maternal")
+  })
+
+  it("doesn't call a sibling half when the other parent is unknown", () => {
+    expect(kin("twinA", "loner")).toBe("younger_sibling")
+  })
+
+  it("names a step link as step parent and step child", () => {
+    expect(kin("kid", "stepdad")).toBe("step_parent")
+    expect(kin("stepdad", "kid")).toBe("step_child")
+  })
+
+  it("names a step parent's own child as a step sibling", () => {
+    expect(kin("kid", "stepson")).toBe("step_sibling")
   })
 })

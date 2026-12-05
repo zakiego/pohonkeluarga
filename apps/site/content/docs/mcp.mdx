@@ -30,17 +30,18 @@ Use your own host in place of `pohonkeluarga.zakiego.com` when you self-host.
 | `create_tree` | A new tree you own |
 | `find_people` | Search by name or any nickname, returning each person's `nicknames` |
 | `get_tree` | Everyone in a tree with their `nicknames`, plus parent and partner links |
-| `get_person` | One person (with `nicknames`) and their parents, partners, children and siblings, each labeled in Indonesian and English. Children and siblings come eldest first. Each partner also has `start_date`, `end_date` and `end_reason` |
+| `get_person` | One person (with `nicknames`) and their parents, partners, children and siblings, each labeled in Indonesian and English. Children and siblings come eldest first. Each parent and child has a `kind`, and each partner has `start_date`, `end_date` and `end_reason` |
 | `relationship_between` | What one person calls another, like `Mertua` or `Father-in-law` |
-| `add_person` | Add someone, with `nicknames` as a list, optionally linked as a parent, child or partner |
+| `add_person` | Add someone, with `nicknames` as a list, optionally linked as a parent, child or partner. The `relation` takes a `kind` for a parent or child and an `end_reason` for a partner |
 | `update_person` | Change only the fields you pass. `nicknames` replaces the whole list |
 | `link_parent` | Record a parent and child (biological, adopted or step) |
+| `update_parent_link` | Change how a parent is linked, like marking a child adopted |
 | `link_partners` | Record a marriage, with optional start and end |
 | `update_partnership` | Change a marriage that's already linked, like marking it divorced or widowed |
 
 ### Nicknames
 
-A person can have several nicknames, because different relatives call them different things. `nicknames` is a list of strings with the main one first, and the first one is what the tree card shows. Blanks and repeats are dropped.
+A person can have several nicknames, because different relatives call them different things. `nicknames` is a list of strings with the main one first, and the tree card shows the first one under the full name. Blanks and repeats are dropped.
 
 ```json
 { "tree_id": "<tree>", "person_id": "<person>", "nicknames": ["Abah", "Kai Hasan"] }
@@ -65,5 +66,19 @@ Families often know who came first long after the dates are forgotten. `birth_or
 ```
 
 `end_reason` is `divorced`, `widowed` or `null`. Call `get_person` first to see each partner's current `start_date`, `end_date` and `end_reason`.
+
+### Rules
+
+Writes follow the same rules as the app, and a refused one answers `invalid:` with a reason:
+
+| Reason | When |
+| --- | --- |
+| `too_many_parents` | A third biological parent |
+| `cycle` | Someone would become their own ancestor |
+| `parent_younger` | A biological parent born on or after the child's birth date |
+| `partner_ancestor` | A parent, grandparent or child as a partner, or a parent link that would make one spouse the other's ancestor |
+| `partner_sibling` | Two people who share a biological parent as partners, or a biological parent link that would make two spouses siblings |
+| `end_before_start` | A marriage that ends before it starts |
+| `death_before_birth` | A death date before the birth date |
 
 A token acts as you. Trees where you're a viewer stay read-only through MCP too. Revoke a token from the same settings page and it stops working at once.
