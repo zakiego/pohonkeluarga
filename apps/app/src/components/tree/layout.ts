@@ -7,7 +7,7 @@ export const CARD_W = 184
 export const CARD_H = 60
 export const PARTNER_GAP = 40
 export const SIBLING_GAP = 24
-export const ROW_GAP = 128
+export const ROW_GAP = 176
 export const LABEL_GUTTER = 120
 
 type Placed = { id: string; x: number; y: number; depth: number }
