@@ -36,6 +36,13 @@
       "when": 1796468438236,
       "tag": "0004_drop_nickname",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796491698502,
+      "tag": "0005_birth_order",
+      "breakpoints": true
     }
   ]
 }

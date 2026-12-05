@@ -141,6 +141,9 @@ export const person = sqliteTable(
     gender: text("gender", { enum: genders }).notNull().default("unknown"),
     // Partial dates: "1950", "1950-08" or "1950-08-17" (see lib/partial-date.ts).
     birthDate: text("birth_date"),
+    // Their place among their siblings, 1 for the eldest. Sorts siblings when
+    // birth dates are unknown, and wins over them when both are set.
+    birthOrder: integer("birth_order"),
     birthPlace: text("birth_place"),
     deceased: integer("deceased", { mode: "boolean" }).notNull().default(false),
     deathDate: text("death_date"),

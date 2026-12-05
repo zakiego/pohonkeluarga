@@ -45,6 +45,13 @@ export const personFields = z.object({
   nicknames: nicknameList,
   gender: z.enum(genders),
   birthDate: partialDate,
+  birthOrder: z
+    .number()
+    .int()
+    .min(1)
+    .max(99)
+    .nullish()
+    .transform((v) => v ?? null),
   birthPlace: optionalText(120),
   deceased: z.boolean(),
   deathDate: partialDate,

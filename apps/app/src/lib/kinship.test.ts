@@ -44,6 +44,14 @@ describe("kinship edge cases", () => {
     expect(kinshipFrom(index, noDate, "rizky").get("putri")).toBe("sibling")
   })
 
+  it("uses birth order for Kakak and Adik when dates are missing", () => {
+    const withOrder = demoPeople.map((person) =>
+      person.id === "putri" ? { ...person, birthDate: null, birthOrder: 1 } : person.id === "rizky" ? { ...person, birthDate: null, birthOrder: 2 } : person,
+    )
+    expect(kinshipFrom(index, withOrder, "rizky").get("putri")).toBe("older_sibling")
+    expect(kinshipFrom(index, withOrder, "putri").get("rizky")).toBe("younger_sibling")
+  })
+
   it("builds a gendered message key", () => {
     expect(kinshipKey("parent", "female")).toBe("kin.parent_f")
     expect(kinshipKey("cousin", "unknown")).toBe("kin.cousin_u")

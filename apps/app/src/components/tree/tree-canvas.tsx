@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
-import { birthYear, lifespan, shortName } from "@/lib/person"
+import { compareBirth, lifespan, shortName } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 
@@ -67,7 +67,7 @@ export function layoutTree(family: Family, rootId: string) {
   const lines: Line[] = []
   const knots: Knot[] = []
   const used = new Set<string>()
-  const byBirth = (a: string, b: string) => birthYear(family.byId.get(a)!) - birthYear(family.byId.get(b)!)
+  const byBirth = (a: string, b: string) => compareBirth(family.byId.get(a)!, family.byId.get(b)!)
 
   type Unit = { id: string; partners: string[]; children: { unit: Unit; coParent: string | null }[]; width: number }
 

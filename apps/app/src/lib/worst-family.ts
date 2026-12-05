@@ -16,6 +16,7 @@ function person(id: string, name: string, extra: Partial<PersonView> = {}): Pers
     nicknames: [],
     gender: "unknown",
     birthDate: null,
+    birthOrder: null,
     birthPlace: null,
     deceased: false,
     deathDate: null,

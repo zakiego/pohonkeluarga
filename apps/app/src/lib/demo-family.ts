@@ -9,6 +9,7 @@ export type DemoPerson = {
   nicknames: string[]
   gender: "male" | "female" | "unknown"
   birthDate: string | null
+  birthOrder: number | null
   birthPlace: string | null
   deceased: boolean
   deathDate: string | null
@@ -30,6 +31,7 @@ function p(
     nicknames: [],
     gender,
     birthDate,
+    birthOrder: null,
     birthPlace: null,
     deceased: false,
     deathDate: null,

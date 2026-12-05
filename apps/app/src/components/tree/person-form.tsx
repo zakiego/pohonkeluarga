@@ -19,6 +19,7 @@ const empty: PersonFormValues = {
   nicknames: [],
   gender: "unknown",
   birthDate: null,
+  birthOrder: null,
   birthPlace: null,
   deceased: false,
   deathDate: null,
@@ -131,6 +132,28 @@ export function PersonForm({
               <Input id="person-birthplace" maxLength={120} autoComplete="off" {...words} {...text("birthPlace")} />
             </Field>
           </div>
+          <Field>
+            <FieldLabel htmlFor="person-birthorder">{t("person.birthOrder")}</FieldLabel>
+            {/* A wrapper, because a field stretches its direct children. */}
+            <div>
+              <Input
+                id="person-birthorder"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={99}
+                step={1}
+                className="w-24"
+                value={values.birthOrder?.toString() ?? ""}
+                onChange={(e) => {
+                  const order = Number.parseInt(e.target.value, 10)
+                  set("birthOrder", order >= 1 && order <= 99 ? order : null)
+                }}
+                aria-describedby="person-birthorder-hint"
+              />
+            </div>
+            <FieldDescription id="person-birthorder-hint">{t("person.birthOrderHint")}</FieldDescription>
+          </Field>
           <Field orientation="horizontal">
             <Switch id="person-deceased" checked={values.deceased} onCheckedChange={(checked: boolean) => set("deceased", checked)} />
             <FieldLabel htmlFor="person-deceased">{t("person.deceased")}</FieldLabel>
