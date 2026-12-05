@@ -271,6 +271,20 @@ function unitBuilder(family: Family, focusId: string | undefined, formerPartners
           : partners.length >= 2
             ? [partners[0]!, id, ...partners.slice(1)]
             : [id, ...partners]
+    // Children sit under the couple they come from, left to right in the
+    // order the partners sit, so a line never crosses to the far side. A
+    // child with only this parent goes under their own card. The sort is
+    // stable, so each couple's children stay eldest first.
+    const under = (c: { coParent: string | null }) => order.indexOf(c.coParent ?? id)
+    children.sort((a, b) => under(a) - under(b))
+    if (line) {
+      const i = children.findIndex((c) => c.unit.id === line.child)
+      if (i >= 0) {
+        const [held] = children.splice(i, 1)
+        if (line.last) children.push(held!)
+        else children.unshift(held!)
+      }
+    }
     const unit: Unit = { id, partners, order, children, width: 0 }
     unit.width = Math.max(selfWidth(unit), rowWidth(children.map((c) => c.unit)))
     return unit

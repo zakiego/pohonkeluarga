@@ -196,6 +196,10 @@ function TreePage() {
           onFocus={(id) => {
             setFocusChoice(id)
             setSelected(null)
+            // A side picked for the last person isn't this person's choice. It
+            // can still match one of their sides (a husband reaches his wife's
+            // family), so drop it and open their own family first.
+            void navigate({ search: ({ branch: _branch, ...rest }) => rest, replace: true, resetScroll: false })
             if (canEdit) void setRootPerson({ data: { treeId, personId: id } })
           }}
           onEdit={setEditing}
