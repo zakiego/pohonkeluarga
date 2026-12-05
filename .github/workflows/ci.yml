@@ -13,6 +13,34 @@ permissions:
   contents: read
 
 jobs:
+  # The app (apps/app): typecheck, tests and the server build; and the site
+  # (apps/site): its static export.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck the app
+        working-directory: apps/app
+        run: pnpm exec tsc --noEmit
+
+      - name: Test the app
+        working-directory: apps/app
+        run: pnpm exec vitest run
+
+      - name: Build the site and the app
+        run: bash scripts/build.sh
+
   # The writing rules in docs/style/writing.md.
   style:
     name: Style
@@ -31,3 +59,4 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.title || '' }}
           PR_BODY: ${{ github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.body || '' }}
         run: bash scripts/check-style.sh
+      - run: node scripts/release.ts check
