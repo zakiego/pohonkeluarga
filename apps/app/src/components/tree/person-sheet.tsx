@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { HeartIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon, XIcon } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PersonAvatar } from "@/components/person-avatar"
@@ -8,6 +8,7 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useIsNarrow } from "@/hooks/use-is-narrow"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
@@ -15,18 +16,6 @@ import { formatPartialDate } from "@/lib/partial-date"
 import { lifespan, type PersonView } from "@/lib/person"
 import type { Family } from "./family"
 import type { RelativeType } from "./relative-dialog"
-
-function useIsNarrow() {
-  const [narrow, setNarrow] = useState(false)
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)")
-    const update = () => setNarrow(media.matches)
-    update()
-    media.addEventListener("change", update)
-    return () => media.removeEventListener("change", update)
-  }, [])
-  return narrow
-}
 
 export type LinkRef = { kind: "parent"; id: string } | { kind: "partner"; id: string }
 
