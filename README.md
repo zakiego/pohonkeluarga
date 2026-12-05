@@ -22,6 +22,7 @@ A self-hosted family tree your whole family keeps together. Add people, link par
 - Private trees with viewer, editor and owner roles, and one-time invite links.
 - An MCP server with personal tokens, so agents can look people up and add relatives.
 - Email and password sign-in, with open or invite-only sign-up.
+- A desktop app for macOS, Windows and Linux that signs in when you approve it in your browser ([docs](https://pohonkeluarga.zakiego.com/docs/desktop)).
 
 ## How it works
 
@@ -64,6 +65,7 @@ You need Node 24 and pnpm (the version in `package.json`).
 pnpm install
 cd apps/app && pnpm dev          # the app on http://localhost:4920/app, with a local SQLite file
 cd apps/site && pnpm dev         # the site on http://localhost:4921
+cd apps/desktop && go tool mygo dev   # the desktop app (MyGo), which needs Go
 ```
 
 Before a PR:

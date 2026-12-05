@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { userForToken } from "@/server/api-tokens"
+import { userForSessionToken } from "@/server/desktop-auth"
 import { handleMcpMessage } from "@/server/mcp"
 
 function unauthorized() {
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/api/mcp")({
       POST: async ({ request }) => {
         const header = request.headers.get("authorization") ?? ""
         const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : ""
-        const user = token ? await userForToken(token) : null
+        // A personal token from Settings, or the desktop app's session token.
+        const user = token ? ((await userForToken(token)) ?? (await userForSessionToken(token))) : null
         if (!user) return unauthorized()
         let body: unknown
         try {

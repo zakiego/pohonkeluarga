@@ -41,6 +41,28 @@ jobs:
       - name: Build the site and the app
         run: bash scripts/build.sh
 
+  # The desktop app (apps/desktop): its Go vet and tests, and its copy of the
+  # web app's messages.
+  desktop:
+    name: Desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/messages.ts --check
+      - run: go vet ./...
+      - run: go test ./...
+
   # The writing rules in docs/style/writing.md.
   style:
     name: Style

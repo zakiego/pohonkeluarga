@@ -5,6 +5,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server"
 import { and, isNull, sql } from "drizzle-orm"
 import { config } from "./config"
 import { getDb, type Db } from "./db/client"
+import { desktopDeviceAuthorization, desktopSignOut } from "./desktop-auth"
 import * as schema from "./db/schema"
 
 function createAuth(db: Db) {
@@ -38,7 +39,7 @@ function createAuth(db: Db) {
         },
       },
     },
-    plugins: [tanstackStartCookies()],
+    plugins: [desktopDeviceAuthorization, desktopSignOut, tanstackStartCookies()],
   })
 }
 

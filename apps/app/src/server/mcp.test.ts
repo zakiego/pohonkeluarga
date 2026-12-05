@@ -247,3 +247,38 @@ describe("real-family rules", () => {
     expect(res.structuredContent?.parents).toEqual([expect.objectContaining({ id: "a", kind: "adopted" })])
   })
 })
+
+describe("get_tree_view", () => {
+  it("lays the tree out around the focus with kinship labels", async () => {
+    await client.execute("insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('l1', 't1', 'a', 'c', 'biological')")
+    const res = await call(viewer, "get_tree_view", { tree_id: "t1", focus_person_id: "c" })
+    expect(res.isError).toBeUndefined()
+    const view = res.structuredContent as {
+      focus_id: string
+      cards: { id: string; name: string; initials: string; relation: { en: string } | null; x: number; y: number }[]
+      lines: { d: string; kind: string }[]
+      knots: unknown[]
+    }
+    expect(view.focus_id).toBe("c")
+    expect(view.cards.map((c) => c.id).sort()).toEqual(["a", "b", "c"])
+    const hasan = view.cards.find((c) => c.id === "a")!
+    expect(hasan.initials).toBe("H")
+    expect(hasan.relation?.en).toBeTruthy()
+    expect(view.cards.find((c) => c.id === "c")!.relation).toBeNull()
+    expect(view.cards.find((c) => c.id === "c")!.y).toBeGreaterThan(hasan.y)
+    expect(view.lines.some((l) => l.kind === "biological" && l.d.startsWith("M"))).toBe(true)
+    expect(view.knots).toHaveLength(1)
+  })
+
+  it("is empty for a tree with nobody in it", async () => {
+    await client.execute("insert into tree (id, name, created_by) values ('t2', 'Empty', 'u1')")
+    await client.execute("insert into tree_member (tree_id, user_id, role) values ('t2', 'u1', 'owner')")
+    const res = await call(editor, "get_tree_view", { tree_id: "t2" })
+    expect(res.structuredContent).toMatchObject({ focus_id: null, cards: [] })
+  })
+
+  it("needs access to the tree", async () => {
+    const res = await call({ id: "nobody" } as SessionUser, "get_tree_view", { tree_id: "t1" })
+    expect(res.isError).toBe(true)
+  })
+})
