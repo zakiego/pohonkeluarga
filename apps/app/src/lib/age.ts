@@ -1,16 +1,18 @@
 // Who is older, for sorting siblings and for Kakak and Adik. Both use
 // compareAge, so the tree never shows someone first and then calls them Adik.
-import { type FamilyIndex, parentIds } from "./family"
+import type { FamilyIndex } from "./family"
 import { parsePartialDate } from "./partial-date"
 
 export type AgeFacts = { id: string; birthDate: string | null; birthOrder?: number | null }
 
 // Same parents, all of them recorded. A birth order is a place among one set
 // of siblings, so "Anak ke-2" of one marriage says nothing next to a child of
-// another marriage.
+// another marriage. Step parents don't count: a stepfather recorded on one
+// child doesn't make two full siblings half.
 export function fullSiblings(index: FamilyIndex, a: string, b: string): boolean {
-  const pa = parentIds(index, a)
-  const pb = parentIds(index, b)
+  const parents = (id: string) => (index.parentsOf.get(id) ?? []).filter((l) => l.kind !== "step").map((l) => l.parentId)
+  const pa = parents(a)
+  const pb = parents(b)
   return pa.length > 0 && pa.length === pb.length && pa.every((p) => pb.includes(p))
 }
 
