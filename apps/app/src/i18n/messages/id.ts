@@ -72,6 +72,7 @@ export const id = {
     name: "Nama lengkap",
     nameHint: "Kosongkan kalau belum tahu",
     unnamed: "Tidak diketahui",
+    fullNameUnknown: "Nama lengkap belum diketahui",
     unknownTab: "Tidak dikenal",
     unknownBody: "Untuk orang yang kamu tahu ada, tapi nama dan datanya belum. Bisa dilengkapi nanti.",
     unknownCount: "Jumlah",

@@ -187,7 +187,7 @@ const tools: Tool[] = [
         ids.flatMap((rid) => {
           const p = byId.get(rid)
           const k = kin.get(rid)
-          return p && k ? [{ id: p.id, name: p.name, relation: kinLabels(k, p.gender) }] : []
+          return p && k ? [{ id: p.id, name: p.name, nicknames: p.nicknames, relation: kinLabels(k, p.gender) }] : []
         })
       const marriages = index.partnersOf.get(me.id) ?? []
       const partners = relatives(partnerIds(index, me.id)).map((p) => {

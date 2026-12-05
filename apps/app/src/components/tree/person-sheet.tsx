@@ -15,7 +15,7 @@ import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
 import { eldestFirstIds } from "@/lib/age"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
 import { formatPartialDate } from "@/lib/partial-date"
-import { lifespan, type PersonView } from "@/lib/person"
+import { extraNicknames, isUnnamed, lifespan, type PersonView } from "@/lib/person"
 import type { Family } from "./family"
 import type { LinkTarget } from "./link-form"
 import type { RelativeType } from "./relative-dialog"
@@ -44,14 +44,15 @@ export function PersonSheet(props: Props) {
   const person = props.personId ? props.family.byId.get(props.personId) : undefined
   const { t } = useT()
   const nameOf = usePersonName()
-  const subtitle = person ? (person.nicknames.length ? person.nicknames.map((n) => `“${n}”`).join(", ") : lifespan(person)) : ""
+  const nicknames = person ? extraNicknames(person) : []
+  const subtitle = person ? (nicknames.length ? nicknames.map((n) => `“${n}”`).join(", ") : lifespan(person)) : ""
   const header = (Title: typeof SheetTitle, Description: typeof SheetDescription) =>
     person && (
       <div className="flex items-center gap-3 pr-10">
         <PersonAvatar person={person} className="size-12 text-sm" />
         <div className="min-w-0">
           <Title className="break-words">{nameOf(person)}</Title>
-          <Description>{subtitle || t("common.unknown")}</Description>
+          <Description>{subtitle || (person.name.trim() || isUnnamed(person) ? t("common.unknown") : t("person.fullNameUnknown"))}</Description>
         </div>
       </div>
     )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cardNickname, initials, isUnnamed } from "./person"
+import { cardNickname, compareNames, displayName, extraNicknames, initials, isUnnamed } from "./person"
 
 describe("initials", () => {
   it("takes the first and last word", () => {
@@ -40,9 +40,36 @@ describe("cardNickname", () => {
 })
 
 describe("isUnnamed", () => {
-  it("is true only for a blank name", () => {
-    expect(isUnnamed({ name: "" })).toBe(true)
-    expect(isUnnamed({ name: "  " })).toBe(true)
-    expect(isUnnamed({ name: "Rina" })).toBe(false)
+  it("is true only with no name and no nickname", () => {
+    expect(isUnnamed({ name: "", nicknames: [] })).toBe(true)
+    expect(isUnnamed({ name: "  ", nicknames: [] })).toBe(true)
+    expect(isUnnamed({ name: "", nicknames: ["Halim"] })).toBe(false)
+    expect(isUnnamed({ name: "Rina", nicknames: [] })).toBe(false)
+  })
+})
+
+describe("a person known only by nickname", () => {
+  const halim = { name: "", nicknames: ["Halim", "Im"] }
+
+  it("shows the main nickname as their name", () => {
+    expect(displayName(halim)).toBe("Halim")
+    expect(displayName({ name: "Muhammad Halim", nicknames: ["Halim"] })).toBe("Muhammad Halim")
+    expect(displayName({ name: "", nicknames: [] })).toBeNull()
+  })
+
+  it("doesn't repeat that nickname under the name", () => {
+    expect(extraNicknames(halim)).toEqual(["Im"])
+    expect(cardNickname(halim)).toBe("Im")
+    expect(cardNickname({ name: "", nicknames: ["Halim"] })).toBeNull()
+  })
+
+  it("sorts by the name shown, with the nameless last", () => {
+    const people = [
+      { name: "", nicknames: [] },
+      { name: "", nicknames: ["madina"] },
+      { name: "Budi", nicknames: [] },
+      { name: "", nicknames: ["Aji"] },
+    ]
+    expect([...people].sort(compareNames).map((p) => displayName(p))).toEqual(["Aji", "Budi", "madina", null])
   })
 })
