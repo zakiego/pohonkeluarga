@@ -30,12 +30,13 @@ Use your own host in place of `pohonkeluarga.zakiego.com` when you self-host.
 | `create_tree` | A new tree you own |
 | `find_people` | Search by name or any nickname, returning each person's `nicknames` |
 | `get_tree` | Everyone in a tree with their `nicknames`, plus parent and partner links |
-| `get_person` | One person (with `nicknames`) and their parents, partners, children and siblings, each labeled in Indonesian and English |
+| `get_person` | One person (with `nicknames`) and their parents, partners, children and siblings, each labeled in Indonesian and English. Each partner also has `start_date`, `end_date` and `end_reason` |
 | `relationship_between` | What one person calls another, like `Mertua` or `Father-in-law` |
 | `add_person` | Add someone, with `nicknames` as a list, optionally linked as a parent, child or partner |
 | `update_person` | Change only the fields you pass. `nicknames` replaces the whole list |
 | `link_parent` | Record a parent and child (biological, adopted or step) |
 | `link_partners` | Record a marriage, with optional start and end |
+| `update_partnership` | Change a marriage that's already linked, like marking it divorced or widowed |
 
 ### Nicknames
 
@@ -46,5 +47,15 @@ A person can have several nicknames, because different relatives call them diffe
 ```
 
 The old `nickname` string still works on `add_person` and `update_person` as a one-item list. It's deprecated, so send `nicknames` instead. When both are sent, `nicknames` wins.
+
+### Ending a marriage
+
+`link_partners` sets the dates and `end_reason` only when it creates the link, and answers `exists` after that. To change a marriage later, call `update_partnership` with the two people in either order. Only the fields you pass change, and `null` clears one. It answers `not_found` when the two aren't linked.
+
+```json
+{ "tree_id": "<tree>", "person_id": "<person>", "partner_id": "<partner>", "end_date": "2001", "end_reason": "widowed" }
+```
+
+`end_reason` is `divorced`, `widowed` or `null`. Call `get_person` first to see each partner's current `start_date`, `end_date` and `end_reason`.
 
 A token acts as you. Trees where you're a viewer stay read-only through MCP too. Revoke a token from the same settings page and it stops working at once.

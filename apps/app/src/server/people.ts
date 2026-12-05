@@ -207,6 +207,32 @@ export async function addPartnership(
   await access.db.insert(partnership).values({ id: newId(), treeId, personAId: a, personBId: b, ...fields })
 }
 
+// The partnership between two people, given in either order.
+export async function findPartnership(access: TreeAccess, treeId: string, personId: string, partnerId: string) {
+  const [a, b] = orderedPair(personId, partnerId)
+  const found = await access.db.query.partnership.findFirst({
+    where: and(eq(partnership.treeId, treeId), eq(partnership.personAId, a), eq(partnership.personBId, b)),
+  })
+  if (!found) throw new AppError("not_found")
+  return found
+}
+
+// Replaces a partnership's dates and end reason. The app's marriage edit and
+// the update_partnership tool both end here.
+export async function updatePartnership(
+  access: TreeAccess,
+  treeId: string,
+  partnershipId: string,
+  fields: z.output<typeof partnershipFields>,
+) {
+  const updated = await access.db
+    .update(partnership)
+    .set({ startDate: fields.startDate, endDate: fields.endDate, endReason: fields.endReason })
+    .where(and(eq(partnership.id, partnershipId), eq(partnership.treeId, treeId)))
+    .returning({ id: partnership.id })
+  if (updated.length === 0) throw new AppError("not_found")
+}
+
 // People whose name or any nickname contains the query, ignoring case, in the
 // given trees. Used by find_people; the caller has already limited treeIds to
 // trees the user can see.

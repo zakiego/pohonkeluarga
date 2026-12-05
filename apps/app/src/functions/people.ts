@@ -65,11 +65,8 @@ export const addPartnership = createServerFn({ method: "POST" })
 export const updatePartnership = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), partnershipId: z.string() }).merge(people.partnershipFields))
   .handler(async ({ data }) => {
-    const { db } = await requireTreeRole(data.treeId, "editor")
-    await db
-      .update(partnership)
-      .set({ startDate: data.startDate, endDate: data.endDate, endReason: data.endReason })
-      .where(and(eq(partnership.id, data.partnershipId), eq(partnership.treeId, data.treeId)))
+    const { treeId, partnershipId, ...fields } = data
+    await people.updatePartnership(await requireTreeRole(treeId, "editor"), treeId, partnershipId, fields)
   })
 
 export const removePartnership = createServerFn({ method: "POST" })
