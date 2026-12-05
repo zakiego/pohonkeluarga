@@ -114,6 +114,8 @@ export const id = {
     createNew: "Orang baru",
     search: "Cari nama atau nama panggilan",
     noResults: "Tidak ada yang cocok",
+    copyId: "Salin ID",
+    idCopied: "ID disalin",
   },
   relation: {
     removeConfirm: "Hapus hubungan antara {a} dan {b}? Orangnya tetap ada.",

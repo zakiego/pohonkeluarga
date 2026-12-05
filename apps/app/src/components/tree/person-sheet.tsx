@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react"
-import { EllipsisIcon, HeartIcon, Link2OffIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon } from "lucide-react"
+import { CopyIcon, EllipsisIcon, HeartIcon, Link2OffIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PersonAvatar } from "@/components/person-avatar"
 import { usePersonName } from "@/components/person-name"
@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { toast } from "@/components/ui/toast"
 import { useIsNarrow } from "@/hooks/use-is-narrow"
 import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
@@ -46,14 +47,16 @@ export function PersonSheet(props: Props) {
   const nameOf = usePersonName()
   const nicknames = person ? extraNicknames(person) : []
   const subtitle = person ? (nicknames.length ? nicknames.map((n) => `“${n}”`).join(", ") : lifespan(person)) : ""
-  const header = (Title: typeof SheetTitle, Description: typeof SheetDescription) =>
+  // The sheet leaves room on the right for its close button; the drawer has none.
+  const header = (Title: typeof SheetTitle, Description: typeof SheetDescription, room = "") =>
     person && (
-      <div className="flex items-center gap-3 pr-10">
+      <div className={`flex items-center gap-3 ${room}`}>
         <PersonAvatar person={person} className="size-12 text-sm" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <Title className="break-words">{nameOf(person)}</Title>
           <Description>{subtitle || (person.name.trim() || isUnnamed(person) ? t("common.unknown") : t("person.fullNameUnknown"))}</Description>
         </div>
+        <PersonMenu id={person.id} />
       </div>
     )
 
@@ -72,7 +75,7 @@ export function PersonSheet(props: Props) {
   return (
     <Sheet open={Boolean(person)} onOpenChange={(open) => !open && props.onClose()}>
       <SheetContent side="right" className="gap-0 overflow-y-auto">
-        <SheetHeader>{header(SheetTitle, SheetDescription)}</SheetHeader>
+        <SheetHeader>{header(SheetTitle, SheetDescription, "pr-10")}</SheetHeader>
         {person && <PersonDetails {...props} person={person} />}
       </SheetContent>
     </Sheet>
@@ -265,5 +268,35 @@ function PersonDetails({
         }}
       />
     </>
+  )
+}
+
+// More actions for the person. Copy ID is for agents: every MCP tool that
+// works on one person takes it as person_id.
+function PersonMenu({ id }: { id: string }) {
+  const { t } = useT()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={t("common.more")} />}>
+        <EllipsisIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40">
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(id)
+                toast.success(t("person.idCopied"))
+              } catch {
+                toast.error(t("errors.generic"))
+              }
+            }}
+          >
+            <CopyIcon />
+            {t("person.copyId")}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
