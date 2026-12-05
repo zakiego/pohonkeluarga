@@ -114,3 +114,43 @@ describe("get_person", () => {
     ])
   })
 })
+
+describe("birth_order", () => {
+  async function order(id: string) {
+    const row = await client.execute({ sql: "select birth_order from person where id = ?", args: [id] })
+    return row.rows[0]?.birth_order
+  }
+
+  it("is set by add_person, changed and cleared by update_person", async () => {
+    const added = await call(editor, "add_person", { tree_id: "t1", name: "Rina", birth_order: 7 })
+    const id = (added.structuredContent as { id: string }).id
+    expect(await order(id)).toBe(7)
+    await call(editor, "update_person", { tree_id: "t1", person_id: id, birth_order: 4 })
+    expect(await order(id)).toBe(4)
+    await call(editor, "update_person", { tree_id: "t1", person_id: id, name: "Acil Rina" })
+    expect(await order(id)).toBe(4)
+    await call(editor, "update_person", { tree_id: "t1", person_id: id, birth_order: null })
+    expect(await order(id)).toBeNull()
+  })
+
+  it("rejects zero", async () => {
+    const res = await call(editor, "update_person", { tree_id: "t1", person_id: "c", birth_order: 0 })
+    expect(res.isError).toBe(true)
+  })
+
+  it("puts children and siblings eldest first in get_person", async () => {
+    await client.batch([
+      "insert into person (id, tree_id, name, birth_order) values ('k3', 't1', 'Third', 3)",
+      "insert into person (id, tree_id, name, birth_order) values ('k1', 't1', 'First', 1)",
+      "insert into person (id, tree_id, name, birth_order) values ('k2', 't1', 'Second', 2)",
+      ...["k3", "k1", "k2"].map((k, i) => `insert into parent_child (id, tree_id, parent_id, child_id) values ('l${i}', 't1', 'a', '${k}')`),
+    ])
+    const parent = await call(viewer, "get_person", { tree_id: "t1", person_id: "a" })
+    expect((parent.structuredContent?.children as { id: string }[]).map((c) => c.id)).toEqual(["k1", "k2", "k3"])
+    const middle = await call(viewer, "get_person", { tree_id: "t1", person_id: "k2" })
+    expect((middle.structuredContent?.siblings as { id: string; relation: { en: string } }[]).map((s) => [s.id, s.relation.en])).toEqual([
+      ["k1", "Older sibling"],
+      ["k3", "Younger sibling"],
+    ])
+  })
+})

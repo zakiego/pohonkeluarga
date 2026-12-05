@@ -13,7 +13,7 @@ import { useT } from "@/i18n/context"
 import { childIds, parentIds, partnerIds, siblingIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
 import { formatPartialDate } from "@/lib/partial-date"
-import { lifespan, type PersonView } from "@/lib/person"
+import { compareBirth, lifespan, type PersonView } from "@/lib/person"
 import type { Family } from "./family"
 import type { RelativeType } from "./relative-dialog"
 
@@ -35,6 +35,8 @@ type Props = {
 
 // A person's details: a side sheet on a wide screen, a drawer you can swipe
 // down on a phone.
+
+const noBirth = { birthDate: null, birthOrder: null }
 export function PersonSheet(props: Props) {
   const narrow = useIsNarrow()
   const person = props.personId ? props.family.byId.get(props.personId) : undefined
@@ -100,6 +102,7 @@ function PersonDetails({
       (family.index.parentsOf.get(childId) ?? []).find((l) => l.parentId === parentId)
     const partnerLink = (other: string) =>
       (family.index.partnersOf.get(person.id) ?? []).find((p) => p.personAId === other || p.personBId === other)
+    const byBirth = (a: string, b: string) => compareBirth(family.byId.get(a) ?? noBirth, family.byId.get(b) ?? noBirth)
     const kindNote = (kind: string) => (kind === "biological" ? null : t(`relation.${kind as "adopted" | "step"}`))
     const rows = (ids: string[], link: (id: string) => { ref: LinkRef; note: string | null } | null) =>
       ids.flatMap((id) => {
@@ -130,12 +133,12 @@ function PersonDetails({
       },
       {
         title: t("person.children"),
-        rows: rows(childIds(family.index, person.id), (id) => {
+        rows: rows(childIds(family.index, person.id).sort(byBirth), (id) => {
           const l = parentLink(person.id, id)
           return l ? { ref: { kind: "parent", id: l.id }, note: kindNote(l.kind) } : null
         }),
       },
-      { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id), () => null) },
+      { title: t("person.siblings"), rows: rows(siblingIds(family.index, person.id, byBirth), () => null) },
     ].filter((g) => g.rows.length > 0)
   }, [family, person, t, locale])
 
@@ -143,6 +146,7 @@ function PersonDetails({
   const died = formatPartialDate(person.deathDate, locale)
   const facts = [
     born || person.birthPlace ? `${t("person.birth")} ${[born, person.birthPlace].filter(Boolean).join(", ")}` : null,
+    person.birthOrder ? t("person.birthOrderFact", { order: person.birthOrder }) : null,
     person.deceased ? `${t("person.death")} ${[died, person.deathPlace].filter(Boolean).join(", ") || "?"}` : null,
   ].filter((fact): fact is string => Boolean(fact))
 

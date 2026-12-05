@@ -9,6 +9,8 @@ export type PersonView = {
   nicknames: string[]
   gender: "male" | "female" | "unknown"
   birthDate: string | null
+  // 1 for the eldest of their siblings. Null when not known.
+  birthOrder: number | null
   birthPlace: string | null
   deceased: boolean
   deathDate: string | null
@@ -58,6 +60,19 @@ export function lifespan(person: Pick<PersonView, "birthDate" | "deathDate" | "d
   return born ? String(born) : ""
 }
 
-export function birthYear(person: Pick<PersonView, "birthDate">): number {
-  return parsePartialDate(person.birthDate)?.year ?? 9999
+
+// Eldest first. A birth order set by the family wins, because it is set on
+// purpose and often stands in for dates nobody remembers. Then birth dates,
+// as precise as they are known. People with neither keep their given order.
+type BirthFacts = Pick<PersonView, "birthDate"> & { birthOrder?: number | null }
+export function compareBirth(a: BirthFacts, b: BirthFacts): number {
+  return ascending(a.birthOrder ?? Infinity, b.birthOrder ?? Infinity) || ascending(dateKey(a), dateKey(b))
+}
+
+// Infinity - Infinity is NaN, so equal keys are checked first.
+const ascending = (x: number, y: number) => (x === y ? 0 : x < y ? -1 : 1)
+
+function dateKey(person: Pick<PersonView, "birthDate">): number {
+  const date = parsePartialDate(person.birthDate)
+  return date ? date.year * 10000 + (date.month ?? 0) * 100 + (date.day ?? 0) : Infinity
 }

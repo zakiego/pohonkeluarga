@@ -35,7 +35,7 @@ export type Kin =
 
 type Step = "u" | "d" | "p"
 
-export type KinPerson = { id: string; gender: string; birthDate: string | null }
+export type KinPerson = { id: string; gender: string; birthDate: string | null; birthOrder?: number | null }
 
 // Breadth-first from the focus, so every person gets their shortest path.
 // Blood steps (up, down) are tried before partner steps at each level, so a
@@ -65,7 +65,10 @@ function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Step[]>
   return paths
 }
 
+// Below zero when a is older. A birth order set on both wins over dates, the
+// same way compareBirth sorts siblings.
 function compareAge(a: KinPerson, b: KinPerson): number | null {
+  if (a.birthOrder && b.birthOrder && a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder
   const da = parsePartialDate(a.birthDate)
   const db = parsePartialDate(b.birthDate)
   if (!da || !db) return null
