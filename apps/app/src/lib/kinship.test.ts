@@ -52,6 +52,12 @@ describe("kinship edge cases", () => {
     expect(kinshipFrom(index, withOrder, "putri").get("rizky")).toBe("younger_sibling")
   })
 
+  it("names a partner's nephew and uncle like one's own", () => {
+    // From Agus, married to Rina: her nephew Aditya and her uncle Usman.
+    expect(kinshipFrom(index, demoPeople, "agus").get("aditya")).toBe("nephew_niece")
+    expect(kinshipFrom(index, demoPeople, "agus").get("usman")).toBe("uncle_aunt")
+  })
+
   it("builds a gendered message key", () => {
     expect(kinshipKey("parent", "female")).toBe("kin.parent_f")
     expect(kinshipKey("cousin", "unknown")).toBe("kin.cousin_u")

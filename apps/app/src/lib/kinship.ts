@@ -88,12 +88,15 @@ function classify(path: Step[], person: KinPerson, focus: KinPerson, partnership
       const age = compareAge(person, focus)
       return age === null ? "sibling" : age < 0 ? "older_sibling" : "younger_sibling"
     }
+    // A partner's uncle and nephew are called Om and Keponakan too.
     case "uud":
     case "uudp":
+    case "puud":
       return "uncle_aunt"
     case "uuud":
       return "great_uncle_aunt"
     case "udd":
+    case "pudd":
       return "nephew_niece"
     case "uudd":
       return "cousin"
