@@ -61,6 +61,7 @@ describe("joining day, month and year fields", () => {
     expect(partialDateProblem("1950-08-17")).toBeNull()
     expect(partialDateProblem("195")).toBe("dateYear")
     expect(partialDateProblem("-08")).toBe("dateYear")
+    expect(partialDateProblem("0000")).toBe("dateYear")
     expect(partialDateProblem("1950--17")).toBe("dateMonth")
     expect(partialDateProblem("2023-02-30")).toBe("dateDay")
   })

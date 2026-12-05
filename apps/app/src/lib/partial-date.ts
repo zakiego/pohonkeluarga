@@ -72,7 +72,7 @@ export function joinPartialDate({ day, month, year }: { day: string; month: stri
 export function partialDateProblem(value: string | null): "dateYear" | "dateMonth" | "dateDay" | null {
   if (!value || isPartialDate(value)) return null
   const [year = "", month = "", day = ""] = value.split("-")
-  if (!/^\d{4}$/.test(year)) return "dateYear"
+  if (!/^\d{4}$/.test(year) || Number(year) < 1) return "dateYear"
   if (day && !month) return "dateMonth"
   return "dateDay"
 }
