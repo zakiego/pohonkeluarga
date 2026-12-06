@@ -40,8 +40,7 @@ import type { PersonView } from "@/lib/person"
 export const Route = createFileRoute("/app/t/$treeId/")({
   // The branch the canvas shows, by its top person. Kept in the URL so a
   // reload or a shared link opens the same side of the family. `person` opens
-  // that person's details centered on them, which is how a card's edit button
-  // opens them in a new tab.
+  // that person's details centered on them, so a link can point at someone.
   validateSearch: (search: Record<string, unknown>): { branch?: string; person?: string } => ({
     ...(typeof search.branch === "string" && { branch: search.branch }),
     ...(typeof search.person === "string" && { person: search.person }),
@@ -227,24 +226,18 @@ function TreePage() {
                             <Button
                               variant="outline"
                               size="icon-xs"
-                              aria-label={t("tree.editPersonInNewTab", { name: nameOf(family.byId.get(id)!) })}
+                              aria-label={t("tree.editPerson", { name: nameOf(family.byId.get(id)!) })}
                               className="rounded-full bg-card shadow-xs dark:bg-card"
-                              render={
-                                <Link
-                                  to="/app/t/$treeId"
-                                  params={{ treeId }}
-                                  search={(prev) => ({ ...prev, branch: undefined, person: id })}
-                                  target="_blank"
-                                  rel="noopener"
-                                  draggable={false}
-                                />
-                              }
+                              onClick={() => {
+                                centerOn(id)
+                                setSelected(id)
+                              }}
                             />
                           }
                         >
                           <PencilIcon />
                         </TooltipTrigger>
-                        <TooltipContent>{t("tree.editInNewTab")}</TooltipContent>
+                        <TooltipContent>{t("common.edit")}</TooltipContent>
                       </Tooltip>
                     )
                   : undefined
