@@ -38,7 +38,8 @@ export function TreeCanvas({
   sides,
   display,
   selectedId,
-  onSelect,
+  onPress,
+  cardAction,
   children,
 }: {
   family: Family
@@ -50,7 +51,10 @@ export function TreeCanvas({
   // What the viewer chose to see: generations, partners, card details.
   display: TreeView
   selectedId: string | null
-  onSelect: (id: string) => void
+  // A tap or click on a card, never the end of a drag.
+  onPress: (id: string) => void
+  // A small control pinned to a card's corner, shown on hover or keyboard focus.
+  cardAction?: (id: string) => ReactNode
   // Controls pinned to the top of the canvas.
   children?: ReactNode
 }) {
@@ -438,37 +442,54 @@ export function TreeCanvas({
             const k = kin.get(id)
             const nickname = cardNickname(person)
             const label = display.kinLabels && k && k !== "self" ? t(kinshipKey(k, person.gender)) : null
+            const action = cardAction?.(id)
             return (
-              <button
-                key={id}
-                type="button"
-                // detail is 0 for Enter or Space, which never follows a drag.
-                onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onSelect(id)}
-                // Only keyboard focus moves the view; a press already sees the card.
-                onFocus={(event) => event.currentTarget.matches(":focus-visible") && revealCard(id)}
-                title={nameOf(person)}
-                style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
-                className={cn(
-                  "absolute flex items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 hover:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  id === focusId && "ring-2 ring-primary hover:ring-primary",
-                  id === selectedId && id !== focusId && "ring-2 ring-foreground/40",
-                )}
-              >
-                <PersonAvatar person={person} className="size-8 text-xs" />
-                <span className="min-w-0 flex-1">
+              <div key={id} className="group/card absolute" style={{ left: x, top: y, width: CARD_W, height: CARD_H }}>
+                <button
+                  type="button"
+                  // detail is 0 for Enter or Space, which never follows a drag.
+                  onClick={(event) => (event.detail === 0 || !gesture.current.moved) && onPress(id)}
+                  // Only keyboard focus moves the view; a press already sees the card.
+                  onFocus={(event) => event.currentTarget.matches(":focus-visible") && revealCard(id)}
+                  title={nameOf(person)}
+                  className={cn(
+                    "flex size-full items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 group-hover/card:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    id === focusId && "ring-2 ring-primary group-hover/card:ring-primary",
+                    id === selectedId && id !== focusId && "ring-2 ring-foreground/40",
+                  )}
+                >
+                  <PersonAvatar person={person} className="size-8 text-xs" />
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={cn(
+                        "block truncate text-[13px] leading-tight font-medium",
+                        isUnnamed(person) && "font-normal text-muted-foreground",
+                      )}
+                    >
+                      {nameOf(person)}
+                    </span>
+                    <span className="block truncate text-xs leading-tight text-muted-foreground">
+                      {[nickname && `“${nickname}”`, label, display.years && lifespan(person)].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </button>
+                {action && (
+                  // Hidden until the card is hovered or keyboard focus reaches it. With no
+                  // hover (a phone), it shows on the centered card, which a tap
+                  // has just picked. A drag that ends on it never follows it.
                   <span
+                    onClickCapture={(event) => event.detail !== 0 && gesture.current.moved && event.preventDefault()}
                     className={cn(
-                      "block truncate text-[13px] leading-tight font-medium",
-                      isUnnamed(person) && "font-normal text-muted-foreground",
+                      "pointer-events-none absolute -top-2 -right-2 scale-90 opacity-0 transition-[opacity,scale] duration-150 ease-out motion-reduce:scale-100",
+                      "group-hover/card:pointer-events-auto group-hover/card:scale-100 group-hover/card:opacity-100",
+                      "group-has-[:focus-visible]/card:pointer-events-auto group-has-[:focus-visible]/card:scale-100 group-has-[:focus-visible]/card:opacity-100",
+                      id === focusId && "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100",
                     )}
                   >
-                    {nameOf(person)}
+                    {action}
                   </span>
-                  <span className="block truncate text-xs leading-tight text-muted-foreground">
-                    {[nickname && `“${nickname}”`, label, display.years && lifespan(person)].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-              </button>
+                )}
+              </div>
             )
           })}
         </div>
