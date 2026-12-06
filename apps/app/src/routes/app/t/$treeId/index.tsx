@@ -35,11 +35,12 @@ import { setRootPerson } from "@/functions/trees"
 import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
 import { BOTH_SIDES, bothSides, branchesAround } from "@/lib/branches"
+import { cameraFromSearch, type Camera } from "@/lib/tree-camera"
 import { defaultTreeView, viewFromSearch, viewToSearch, type TreeView, type TreeViewSearch } from "@/lib/tree-view"
 import { errorKey } from "@/lib/error-message"
 import type { PersonView } from "@/lib/person"
 
-type TreeSearch = { focus?: string; branch?: string; person?: string } & TreeViewSearch
+type TreeSearch = { focus?: string; branch?: string; person?: string } & TreeViewSearch & Partial<Camera>
 
 // Drops keys set to undefined, so a cleared choice leaves the URL.
 const compact = <T extends object>(search: T): T =>
@@ -50,13 +51,15 @@ export const Route = createFileRoute("/app/t/$treeId/")({
   // the tree the same way. `focus` is the person in the middle, `branch` the
   // side of the family by its top person, and `person` whose details are open
   // (centered on them when there's no `focus`, so a link can point at someone).
-  // View settings that differ from the default ride along too.
+  // View settings that differ from the default ride along too, and so does
+  // where the canvas is looking (x, y and zoom).
   validateSearch: (search: Record<string, unknown>): TreeSearch =>
     compact({
       ...(typeof search.focus === "string" && { focus: search.focus }),
       ...(typeof search.branch === "string" && { branch: search.branch }),
       ...(typeof search.person === "string" && { person: search.person }),
       ...viewToSearch({ ...defaultTreeView, ...viewFromSearch(search) }),
+      ...cameraFromSearch(search),
     }),
   loader: ({ params }) => getTreeData({ data: { treeId: params.treeId } }),
   head: ({ loaderData }) => ({ meta: [{ title: loaderData ? `${loaderData.tree.name} · Pohon Keluarga` : "Pohon Keluarga" }] }),
@@ -151,6 +154,7 @@ function TreePage() {
   // tree's opening person, whose sides differ.
   const pickBranch = (branch: string) => setSearch({ branch, focus: focusId ?? undefined })
   const selected = search.person ?? null
+  const camera = useMemo(() => cameraFromSearch(search), [search])
   // Opens or closes someone's details. The focus is pinned too: with no
   // `focus`, `person` would also move the middle of the tree.
   const setSelected = (id: string | null) => setSearch({ person: id ?? undefined, focus: focusId ?? undefined })
@@ -160,7 +164,8 @@ function TreePage() {
     // A side picked for the last person isn't this person's choice. It can
     // still match one of their sides (a husband reaches his wife's family), so
     // drop it and open their own family first.
-    setSearch({ focus: id, branch: undefined, person: open ? id : undefined })
+    // The canvas glides to them and reports its new spot, so the old one goes.
+    setSearch({ focus: id, branch: undefined, person: open ? id : undefined, x: undefined, y: undefined, zoom: undefined })
   }
   const [editing, setEditing] = useState<PersonView | null>(null)
   const [creating, setCreating] = useState(false)
@@ -254,6 +259,8 @@ function TreePage() {
               sides={sides}
               display={view}
               selectedId={selected}
+              camera={camera}
+              onCameraChange={setSearch}
               // A press on someone else moves the point of view to them. A
               // second press on the person in the middle opens their details.
               onPress={(id) => (id === focusId ? setSelected(id) : centerOn(id))}
