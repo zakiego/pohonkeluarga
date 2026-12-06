@@ -39,20 +39,27 @@ export type Kin =
   | "co_parent_in_law"
   | "relative"
 
-type Step = "u" | "d" | "p"
+// One move along a family line: up to a parent, down to a child, or across
+// to a partner.
+export type KinStep = "u" | "d" | "p"
+type Step = KinStep
 
 export type KinPerson = { id: string; gender: string; birthDate: string | null; birthOrder?: number | null }
+
+// How someone is reached from the focus: the moves, and the people met on the
+// way, the focus first.
+type Route = { steps: Step[]; ids: string[] }
 
 // Breadth-first from the focus, so every person gets their shortest path.
 // Blood steps (up, down) are tried before partner steps at each level, so a
 // parent is found as a parent before they show up as a parent's partner.
-function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Step[]> {
-  const paths = new Map<string, Step[]>([[focusId, []]])
+function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Route> {
+  const routes = new Map<string, Route>([[focusId, { steps: [], ids: [focusId] }]])
   let frontier = [focusId]
   while (frontier.length) {
     const next: string[] = []
     for (const id of frontier) {
-      const path = paths.get(id)!
+      const route = routes.get(id)!
       const moves: [Step, string[]][] = [
         ["u", parentIds(index, id)],
         ["d", childIds(index, id)],
@@ -60,15 +67,25 @@ function shortestPaths(index: FamilyIndex, focusId: string): Map<string, Step[]>
       ]
       for (const [step, ids] of moves) {
         for (const other of ids) {
-          if (paths.has(other)) continue
-          paths.set(other, [...path, step])
+          if (routes.has(other)) continue
+          routes.set(other, { steps: [...route.steps, step], ids: [...route.ids, other] })
           next.push(other)
         }
       }
     }
     frontier = next
   }
-  return paths
+  return routes
+}
+
+// The shortest line of people from one person to another, the same one their
+// kinship label is read from. `ids` starts at `fromId` and ends at `toId`,
+// and `steps[i]` is the move from `ids[i]` to `ids[i + 1]`. Null when no
+// line of parents, children and partners joins them.
+export type Connection = { ids: string[]; steps: KinStep[] }
+
+export function connectionPath(index: FamilyIndex, fromId: string, toId: string): Connection | null {
+  return shortestPaths(index, fromId).get(toId) ?? null
 }
 
 // Parents who count by blood or by law: biological and adopted, not step.
@@ -159,11 +176,11 @@ export function kinshipFrom(
   const focus = people.find((p) => p.id === focusId)
   const result = new Map<string, Kin>()
   if (!focus) return result
-  const paths = shortestPaths(index, focusId)
+  const routes = shortestPaths(index, focusId)
   const genders = new Map(people.map((p) => [p.id, p.gender]))
   const genderOf = (id: string) => genders.get(id) ?? "unknown"
   for (const person of people) {
-    const path = paths.get(person.id)
+    const path = routes.get(person.id)?.steps
     if (!path) continue
     let ended = false
     let linkKind: string | null = null
