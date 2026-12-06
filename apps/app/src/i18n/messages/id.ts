@@ -173,6 +173,8 @@ export const id = {
     generation: "Generasi {n}",
     people: "Orang",
     focus: "Jadikan pusat",
+    editInNewTab: "Ubah di tab baru",
+    editPersonInNewTab: "Ubah {name} di tab baru",
     zoomIn: "Perbesar",
     zoomOut: "Perkecil",
     fit: "Muat di layar",

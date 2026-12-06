@@ -171,6 +171,8 @@ export const en: Messages = {
     generation: "Generation {n}",
     people: "People",
     focus: "Center here",
+    editInNewTab: "Edit in a new tab",
+    editPersonInNewTab: "Edit {name} in a new tab",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     fit: "Fit to screen",

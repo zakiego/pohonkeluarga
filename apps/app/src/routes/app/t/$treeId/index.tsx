@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
-import { PlusIcon, UsersIcon } from "lucide-react"
+import { PencilIcon, PlusIcon, UsersIcon } from "lucide-react"
 import { AppHeader } from "@/components/app-header"
 import { FormSheet } from "@/components/form-sheet"
+import { usePersonName } from "@/components/person-name"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { toast } from "@/components/ui/toast"
 import { buildFamily } from "@/components/tree/family"
@@ -36,9 +38,13 @@ import type { PersonView } from "@/lib/person"
 
 export const Route = createFileRoute("/app/t/$treeId/")({
   // The branch the canvas shows, by its top person. Kept in the URL so a
-  // reload or a shared link opens the same side of the family.
-  validateSearch: (search: Record<string, unknown>): { branch?: string } =>
-    typeof search.branch === "string" ? { branch: search.branch } : {},
+  // reload or a shared link opens the same side of the family. `person` opens
+  // that person's details centered on them, which is how a card's edit button
+  // opens them in a new tab.
+  validateSearch: (search: Record<string, unknown>): { branch?: string; person?: string } => ({
+    ...(typeof search.branch === "string" && { branch: search.branch }),
+    ...(typeof search.person === "string" && { person: search.person }),
+  }),
   loader: ({ params }) => getTreeData({ data: { treeId: params.treeId } }),
   head: ({ loaderData }) => ({ meta: [{ title: loaderData ? `${loaderData.tree.name} · Pohon Keluarga` : "Pohon Keluarga" }] }),
   component: TreePage,
@@ -58,12 +64,13 @@ function TreePage() {
   })
   const { treeId } = Route.useParams()
   const { t } = useT()
+  const nameOf = usePersonName()
   const router = useRouter()
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
   const family = useMemo(() => buildFamily(data.people as PersonView[], data.links, data.partnerships), [data])
   const canEdit = data.role !== "viewer"
-  const [focusChoice, setFocusChoice] = useState<string | null>(null)
+  const [focusChoice, setFocusChoice] = useState<string | null>(search.person ?? null)
   const focusId =
     (focusChoice && family.byId.has(focusChoice) ? focusChoice : null) ??
     (data.tree.rootPersonId && family.byId.has(data.tree.rootPersonId) ? data.tree.rootPersonId : null) ??
@@ -99,7 +106,17 @@ function TreePage() {
   const branchItems = useBranchItems(family, focusId ?? "", branches, both)
   const pickBranch = (branch: string) =>
     void navigate({ search: (prev) => ({ ...prev, branch }), replace: true, resetScroll: false })
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(search.person ?? null)
+  // Moves the point of view to this person: the canvas centers on them and
+  // kinship labels read from them.
+  function centerOn(id: string) {
+    setFocusChoice(id)
+    setSelected(null)
+    // A side picked for the last person isn't this person's choice. It can
+    // still match one of their sides (a husband reaches his wife's family), so
+    // drop it and open their own family first.
+    void navigate({ search: ({ branch: _branch, person: _person, ...rest }) => rest, replace: true, resetScroll: false })
+  }
   const [editing, setEditing] = useState<PersonView | null>(null)
   const [creating, setCreating] = useState(false)
   const [relative, setRelative] = useState<{ type: RelativeType; personId: string } | null>(null)
@@ -160,7 +177,48 @@ function TreePage() {
         <DevDataToggle />
         <div className="relative min-h-[calc(100dvh-3.5rem)] flex-1">
           {focusId ? (
-            <TreeCanvas family={family} focusId={focusId} rootId={rootId!} sides={sides} display={view} selectedId={selected} onSelect={setSelected}>
+            <TreeCanvas
+              family={family}
+              focusId={focusId}
+              rootId={rootId!}
+              sides={sides}
+              display={view}
+              selectedId={selected}
+              // A press on someone else moves the point of view to them. A
+              // second press on the person in the middle opens their details.
+              onPress={(id) => (id === focusId ? setSelected(id) : centerOn(id))}
+              cardAction={
+                canEdit
+                  ? (id) => (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              variant="outline"
+                              size="icon-xs"
+                              aria-label={t("tree.editPersonInNewTab", { name: nameOf(family.byId.get(id)!) })}
+                              className="rounded-full bg-card shadow-xs dark:bg-card"
+                              render={
+                                <Link
+                                  to="/app/t/$treeId"
+                                  params={{ treeId }}
+                                  search={(prev) => ({ ...prev, branch: undefined, person: id })}
+                                  target="_blank"
+                                  rel="noopener"
+                                  draggable={false}
+                                />
+                              }
+                            />
+                          }
+                        >
+                          <PencilIcon />
+                        </TooltipTrigger>
+                        <TooltipContent>{t("tree.editInNewTab")}</TooltipContent>
+                      </Tooltip>
+                    )
+                  : undefined
+              }
+            >
               <ViewSettings
                 view={view}
                 onChange={setView}
@@ -191,15 +249,16 @@ function TreePage() {
           personId={selected}
           focusId={focusId}
           canEdit={canEdit}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null)
+            // A reload after closing shouldn't open the details again.
+            if (search.person) void navigate({ search: ({ person: _person, ...rest }) => rest, replace: true, resetScroll: false })
+          }}
           onOpen={setSelected}
           onFocus={(id) => {
-            setFocusChoice(id)
-            setSelected(null)
-            // A side picked for the last person isn't this person's choice. It
-            // can still match one of their sides (a husband reaches his wife's
-            // family), so drop it and open their own family first.
-            void navigate({ search: ({ branch: _branch, ...rest }) => rest, replace: true, resetScroll: false })
+            centerOn(id)
+            // Only Center here saves the tree's opening person. A press on a
+            // card is just browsing, so it doesn't change the tree for others.
             if (canEdit) void setRootPerson({ data: { treeId, personId: id } })
           }}
           onEdit={setEditing}
