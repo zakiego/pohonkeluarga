@@ -42,7 +42,7 @@ const addKeys = { parent: "person.addParent", partner: "person.addPartner", chil
 // A row's menu waits for a hover on a mouse, so a list of relatives isn't a
 // column of dots. On a touch screen there's no hover, so it always shows.
 const revealOnHover =
-  "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100 aria-expanded:opacity-100"
+  "transition-[color,background-color] pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100 aria-expanded:opacity-100"
 
 // One look for a relative row and the Add row under them, with feedback on a tap.
 const rowClass = "min-w-0 flex-1 px-2 py-1.5 hover:bg-muted active:bg-muted"
@@ -318,7 +318,7 @@ function PersonDetails({
               ))}
             </dl>
           )}
-          {person.notes && <Notes key={person.id} text={person.notes} />}
+          {person.notes && <Notes key={`${person.id}:${person.notes}`} text={person.notes} />}
         </div>
       )}
       {(showFocus || showConnect || canEdit) && (
@@ -400,10 +400,10 @@ function PersonDetails({
               ) : (
                 group.rows.length > 0 && (
                   <ItemGroup className="gap-0.5 has-data-[size=sm]:gap-0.5">
-                    {group.rows.map((row, index) => (
+                    {group.rows.map((row) => (
                       <div key={row.relative.id} role="listitem" className="group/row flex items-center gap-0.5">
                         {numbered && (
-                          <span className="w-8 shrink-0 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</span>
+                          <span className="w-8 shrink-0 text-center text-xs text-muted-foreground tabular-nums">{row.relative.birthOrder}</span>
                         )}
                         {relativeRow(row)}
                       </div>
