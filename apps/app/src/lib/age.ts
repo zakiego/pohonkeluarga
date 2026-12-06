@@ -37,10 +37,10 @@ function dateKey(person: Pick<AgeFacts, "birthDate">): number {
 // left is known to be older. Among those, the earliest birth date goes first,
 // and people with no date keep their given order. When the facts contradict
 // each other (a loop of "older than"), the earliest date breaks the loop.
-export function eldestFirst<T extends AgeFacts>(index: FamilyIndex, people: T[]): T[] {
+export function eldestFirst<T extends AgeFacts>(index: FamilyIndex, people: T[], compare = compareAge): T[] {
   const n = people.length
   const older = people.map((a, i) =>
-    people.map((b, j) => i !== j && (compareAge(a, b, fullSiblings(index, a.id, b.id)) ?? 0) < 0),
+    people.map((b, j) => i !== j && (compare(a, b, fullSiblings(index, a.id, b.id)) ?? 0) < 0),
   )
   const keys = people.map(dateKey)
   const left = people.map((_, i) => i)
@@ -61,5 +61,20 @@ export function eldestFirstIds(index: FamilyIndex, ids: string[], byId: Map<stri
   return eldestFirst(
     index,
     ids.map((id) => byId.get(id) ?? { id, birthDate: null }),
+  ).map((p) => p.id)
+}
+
+// One parent's children, in the order to list them under that parent. Like
+// eldestFirst, except that two children who both have a birth order (sorted
+// by hand) follow it even across marriages. A child added after a sort, with
+// no birth order, goes by age and doesn't undo the sort. Kakak and Adik still
+// come from compareAge, so between half siblings dates decide those.
+export function childrenInOrder(index: FamilyIndex, ids: string[], byId: Map<string, AgeFacts>): string[] {
+  const handOrder = (a: AgeFacts, b: AgeFacts, sameParents: boolean) =>
+    a.birthOrder && b.birthOrder && a.birthOrder !== b.birthOrder ? a.birthOrder - b.birthOrder : compareAge(a, b, sameParents)
+  return eldestFirst(
+    index,
+    ids.map((id) => byId.get(id) ?? { id, birthDate: null }),
+    handOrder,
   ).map((p) => p.id)
 }

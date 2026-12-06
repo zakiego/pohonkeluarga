@@ -149,6 +149,12 @@ export const en: Messages = {
     noResults: "No one by that name or nickname",
     copyId: "Copy ID",
     idCopied: "ID copied",
+    reorder: "Move {name}",
+    reorderHint: "Space to pick up, arrows to move, Space again to drop, Esc to cancel",
+    reorderGrab: "Picked up {name}, position {position} of {total}",
+    reorderMove: "{name}, position {position} of {total}",
+    reorderDrop: "Dropped {name} at position {position} of {total}",
+    reorderCancel: "{name} put back",
   },
   relation: {
     removeConfirm: "Remove the link between {a} and {b}? Both people stay.",
@@ -356,5 +362,6 @@ export const en: Messages = {
     death_before_birth: "The date of death can't be before the birth date.",
     unknown_count: "Only children can be added several at a time.",
     email_taken: "That email already has an account.",
+    children_changed: "The children changed. Try again.",
   },
 }

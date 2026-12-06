@@ -151,6 +151,12 @@ export const id = {
     noResults: "Tidak ada yang cocok",
     copyId: "Salin ID",
     idCopied: "ID disalin",
+    reorder: "Pindahkan {name}",
+    reorderHint: "Spasi untuk mulai memindahkan, panah untuk menggeser, Spasi lagi untuk meletakkan, Esc untuk batal",
+    reorderGrab: "{name} siap dipindah, urutan {position} dari {total}",
+    reorderMove: "{name}, urutan {position} dari {total}",
+    reorderDrop: "{name} diletakkan di urutan {position} dari {total}",
+    reorderCancel: "{name} kembali ke tempatnya",
   },
   relation: {
     removeConfirm: "Hapus hubungan antara {a} dan {b}? Orangnya tetap ada.",
@@ -358,6 +364,7 @@ export const id = {
     death_before_birth: "Tanggal wafat tidak bisa sebelum tanggal lahir.",
     unknown_count: "Hanya anak yang bisa ditambah beberapa sekaligus.",
     email_taken: "Email itu sudah punya akun.",
+    children_changed: "Daftar anaknya sudah berubah. Coba lagi.",
   },
 }
 

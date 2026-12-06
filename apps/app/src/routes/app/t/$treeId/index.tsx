@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { PencilIcon, PlusIcon, UsersIcon } from "lucide-react"
 import { AppHeader } from "@/components/app-header"
@@ -25,6 +25,7 @@ import {
   getTreeData,
   removeParentLink,
   removePartnership,
+  setChildrenOrder,
   updateParentLink,
   updatePartnership,
   updatePerson,
@@ -68,7 +69,20 @@ function TreePage() {
   const router = useRouter()
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
-  const family = useMemo(() => buildFamily(data.people as PersonView[], data.links, data.partnerships), [data])
+  // Birth orders from a reorder still saving, shown at once and dropped when
+  // the save fails.
+  const [pendingOrder, setPendingOrder] = useState<Record<string, number> | null>(null)
+  const people = useMemo(
+    () =>
+      pendingOrder
+        ? data.people.map((p) => (p.id in pendingOrder ? { ...p, birthOrder: pendingOrder[p.id] } : p))
+        : data.people,
+    [data.people, pendingOrder],
+  )
+  const family = useMemo(
+    () => buildFamily(people as PersonView[], data.links, data.partnerships),
+    [people, data.links, data.partnerships],
+  )
   const canEdit = data.role !== "viewer"
   const [focusChoice, setFocusChoice] = useState<string | null>(search.person ?? null)
   const focusId =
@@ -132,6 +146,23 @@ function TreePage() {
       toast.error(t(errorKey(error)))
       return { ok: false }
     }
+  }
+
+  // Saves go one after another, so two quick drops land in the order made.
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
+  function reorderChildren(personId: string, childIds: string[]) {
+    const next = Object.fromEntries(childIds.map((id, i) => [id, i + 1]))
+    setPendingOrder(next)
+    const save = saving.current.then(async () => {
+      const saved = await run(() => setChildrenOrder({ data: { treeId, personId, childIds } }))
+      // A failed save may mean the children changed, so show the current ones
+      // to sort again.
+      if (!saved.ok) await router.invalidate()
+      // A newer reorder may have started meanwhile; leave that one in place.
+      setPendingOrder((current) => (current === next ? null : current))
+    })
+    saving.current = save
+    return save
   }
 
   const toFields = (values: PersonFormValues) => values
@@ -271,6 +302,7 @@ function TreePage() {
                 : removePartnership({ data: { treeId, partnershipId: link.id } }),
             )
           }}
+          onReorderChildren={reorderChildren}
           onDelete={async (person) => {
             const done = await run(() => deletePerson({ data: { treeId, personId: person.id } }), t("person.deleted"))
             if (done.ok) setSelected(null)

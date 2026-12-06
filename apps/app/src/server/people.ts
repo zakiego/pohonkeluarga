@@ -246,6 +246,34 @@ export async function updatePerson(access: TreeAccess, treeId: string, personId:
   await access.db.update(person).set(clean).where(eq(person.id, personId))
 }
 
+// A parent's children in the order the family wants, eldest first. Each gets
+// birth order 1..n in one write. The list must be exactly that person's
+// children, so a stale list (a child added or removed meanwhile) or someone
+// else's child is refused rather than half applied.
+export const childOrder = z.array(z.string()).min(1).max(99)
+
+export async function setChildrenOrder(access: TreeAccess, treeId: string, personId: string, childIds: string[]) {
+  const { db } = access
+  await requirePerson(access, treeId, personId)
+  const links = await db.query.parentChild.findMany({
+    where: and(eq(parentChild.treeId, treeId), eq(parentChild.parentId, personId)),
+  })
+  const children = new Set(links.map((l) => l.childId))
+  const given = new Set(childIds)
+  if (given.size !== childIds.length || given.size !== children.size || childIds.some((id) => !children.has(id))) {
+    throw new AppError("invalid", "children_changed")
+  }
+  await runBatch(
+    db,
+    childIds.map((id, i) =>
+      db
+        .update(person)
+        .set({ birthOrder: i + 1 })
+        .where(and(eq(person.id, id), eq(person.treeId, treeId))),
+    ),
+  )
+}
+
 export async function deletePerson(access: TreeAccess, treeId: string, personId: string) {
   const { db } = access
   await requirePerson(access, treeId, personId)
