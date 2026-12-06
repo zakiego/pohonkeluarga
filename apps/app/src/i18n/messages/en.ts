@@ -187,6 +187,8 @@ export const en: Messages = {
     bothSides: "Both sides",
     bothSidesHint: "Father's and mother's side together",
     view: "View",
+    search: "Find someone",
+    searchHint: "Type a name or nickname to put that person in the center",
     viewChanged: "View changed",
     reset: "Reset",
     above: "Above",

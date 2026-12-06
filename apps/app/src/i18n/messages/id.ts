@@ -189,6 +189,8 @@ export const id = {
     bothSides: "Kedua pihak",
     bothSidesHint: "Pihak Ayah dan Ibu sekaligus",
     view: "Tampilan",
+    search: "Cari orang",
+    searchHint: "Ketik nama atau nama panggilan untuk menjadikan orang itu pusat",
     viewChanged: "Tampilan diubah",
     reset: "Atur ulang",
     above: "Ke atas",
