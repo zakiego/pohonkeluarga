@@ -12,6 +12,7 @@ import { buildFamily } from "@/components/tree/family"
 import { PersonForm, type PersonFormValues } from "@/components/tree/person-form"
 import { PersonSheet, type LinkRef } from "@/components/tree/person-sheet"
 import { LinkForm, type LinkTarget } from "@/components/tree/link-form"
+import { PersonSearch } from "@/components/tree/person-search"
 import { RelativeDialog, type RelativeLink, type RelativeType } from "@/components/tree/relative-dialog"
 import { useBranchItems } from "@/components/tree/branch-items"
 import { TreeCanvas } from "@/components/tree/tree-canvas"
@@ -184,6 +185,13 @@ function TreePage() {
         }
         actions={
           <>
+            {focusId && (
+              <PersonSearch
+                family={family}
+                disabled={creating || Boolean(editing) || Boolean(relative) || Boolean(linkTarget)}
+                onPick={centerOn}
+              />
+            )}
             <Button
               size="sm"
               variant="ghost"
