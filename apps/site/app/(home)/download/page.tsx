@@ -6,7 +6,7 @@ import { desktopDownloads as dl, desktopVersion } from "@/lib/desktop"
 import { appName, siteImage } from "@/lib/shared"
 
 const title = "Download"
-const description = `${appName} for macOS, Windows and Linux. A native app that shows your family trees and signs in from your browser.`
+const description = `${appName} for macOS, Windows and Linux. Your family trees in a window of their own, signed in from your browser.`
 
 export const metadata: Metadata = {
   title,
@@ -36,7 +36,7 @@ export default function DownloadPage() {
           <div className="hp-intro">
             <p className="hp-tag">Desktop {desktopVersion}</p>
             <h1 className="hp-h1">{appName} on your desktop</h1>
-            <p className="hp-lede">A native app for your family trees. Sign in by approving it in your browser</p>
+            <p className="hp-lede">Your family trees in a window of their own on your computer</p>
             <div className="hp-cta-row">
               <DownloadButton downloads={dl} />
               <Link href="/docs/desktop" className="hp-btn hp-btn-ghost hp-btn-big">
