@@ -3,7 +3,7 @@ title: Desktop app
 description: Use Pohon Keluarga in its own window on macOS, Windows and Linux, signed in from your browser.
 ---
 
-The desktop app shows your family trees in a window of its own, with the same look as the web app. It's a native app, drawn with [MyGo](https://mygo.run) rather than a web page in a frame, so it starts fast and uses little memory. It has no password form: you sign in by approving the app in a browser where you're already signed in.
+The desktop app shows your family trees in a window of its own, with the same look as the web app. It has no password form: you sign in by approving the app in a browser where you're already signed in.
 
 ## Install
 
@@ -13,7 +13,13 @@ Download the app for your system from the [download page](/download), or from th
 curl -fsSL https://github.com/zakiego/pohonkeluarga/releases/download/desktop-v0.1.1/install.sh | sh
 ```
 
-The app is signed without an Apple Developer ID, so a downloaded `.dmg` asks you to confirm it the first time (right-click the app, then **Open**). The `install.sh` route doesn't ask.
+The app isn't notarized by Apple yet, so the first time you open it from the `.dmg`, macOS says it "could not verify" the app. To open it anyway:
+
+1. Choose **Done** in that message.
+2. Open **System Settings**, then **Privacy & Security**.
+3. Under **Security**, choose **Open Anyway** next to Pohon Keluarga, and confirm.
+
+The terminal install above skips this, as macOS only checks apps downloaded in a browser.
 
 The app updates itself. It checks for a new version after launch, and **Check for Updates** in the app menu checks right away.
 
