@@ -144,6 +144,28 @@ export const treeInvite = sqliteTable(
   (t) => [index("tree_invite_tree_idx").on(t.treeId), index("tree_invite_email_idx").on(t.email)],
 )
 
+// A link that opens a tree without an account. Only the SHA-256 of the token
+// is stored, like invites. `role` is always "viewer" for now; it's a column so
+// links that can edit don't need another migration.
+export const treeShareLink = sqliteTable(
+  "tree_share_link",
+  {
+    id: text("id").primaryKey(),
+    treeId: text("tree_id")
+      .notNull()
+      .references(() => tree.id, { onDelete: "cascade" }),
+    role: text("role", { enum: roles }).notNull().default("viewer"),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Null means the link never expires.
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("tree_share_link_tree_idx").on(t.treeId)],
+)
+
 export const genders = ["male", "female", "unknown"] as const
 export type Gender = (typeof genders)[number]
 

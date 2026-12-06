@@ -26,12 +26,14 @@ const localeNames = { id: "Bahasa Indonesia", en: "English" } as const
 
 // The app's one top bar: the mark, then whatever the page puts there (a tree
 // name and its actions), then the account menu. A page with its own context
-// passes it in, so a phone never stacks two bars above the content.
-export function AppHeader({ title, actions }: { title?: ReactNode; actions?: ReactNode }) {
+// passes it in, so a phone never stacks two bars above the content. A page
+// open to visitors without an account (a shared tree) leaves the account
+// menu out and points the mark at the home page.
+export function AppHeader({ title, actions, account = true }: { title?: ReactNode; actions?: ReactNode; account?: boolean }) {
   const { t } = useT()
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
-      <Link to="/app" aria-label={t("meta.app")} className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+      <Link to={account ? "/app" : "/"} aria-label={t("meta.app")} className="flex shrink-0 items-center gap-2 text-sm font-semibold">
         <BrandMark />
         <span className="hidden sm:inline">{t("meta.app")}</span>
       </Link>
@@ -45,7 +47,7 @@ export function AppHeader({ title, actions }: { title?: ReactNode; actions?: Rea
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {actions}
-        <AccountMenu />
+        {account && <AccountMenu />}
       </div>
     </header>
   )
