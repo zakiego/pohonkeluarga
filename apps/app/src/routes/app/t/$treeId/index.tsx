@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
 import { PencilIcon, PlusIcon, UsersIcon } from "lucide-react"
 import { AppHeader } from "@/components/app-header"
@@ -68,9 +68,16 @@ function TreePage() {
   const router = useRouter()
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
-  // Birth orders from a reorder still saving, shown at once and dropped when
-  // the save fails.
+  // Birth orders from a reorder, shown at once. They stay until the tree data
+  // on screen holds them, or until the save fails. The router swaps in fresh
+  // data inside a transition, so dropping them as soon as the save returned
+  // showed the old order for a moment.
   const [pendingOrder, setPendingOrder] = useState<Record<string, number> | null>(null)
+  useEffect(() => {
+    if (!pendingOrder) return
+    const saved = new Map(data.people.map((p) => [p.id, p.birthOrder]))
+    if (Object.entries(pendingOrder).every(([id, order]) => saved.get(id) === order)) setPendingOrder(null)
+  }, [data.people, pendingOrder])
   const people = useMemo(
     () =>
       pendingOrder
@@ -154,9 +161,10 @@ function TreePage() {
     setPendingOrder(next)
     const save = saving.current.then(async () => {
       const saved = await run(() => setChildrenOrder({ data: { treeId, personId, childIds } }))
+      if (saved.ok) return
       // A failed save may mean the children changed, so show the current ones
       // to sort again.
-      if (!saved.ok) await router.invalidate()
+      await router.invalidate()
       // A newer reorder may have started meanwhile; leave that one in place.
       setPendingOrder((current) => (current === next ? null : current))
     })
