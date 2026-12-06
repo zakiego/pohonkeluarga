@@ -11,12 +11,16 @@ import { cardNickname, isUnnamed, lifespan } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 import type { TreeView } from "@/lib/tree-view"
+import { MAX_ZOOM, MIN_ZOOM, cameraFromView, sameCamera, viewFromCamera, type Camera, type CanvasView } from "@/lib/tree-camera"
 import { CARD_H, CARD_W, ROW_GAP, layoutBothSides, layoutTree, type SidesToJoin } from "./layout"
 
-type View = { x: number; y: number; scale: number }
+type View = CanvasView
 
-const MIN_SCALE = 0.25
-const MAX_SCALE = 1.6
+const MIN_SCALE = MIN_ZOOM
+const MAX_SCALE = MAX_ZOOM
+// How long the canvas sits still before its spot is reported, so a drag or a
+// glide doesn't rewrite the URL every frame.
+const CAMERA_DELAY = 400
 // How much speed a fling keeps each millisecond. 0.996 coasts a fast flick
 // (2px per ms) about 500px, a little short of iOS scrolling (0.998).
 const FRICTION = 0.996
@@ -38,6 +42,8 @@ export function TreeCanvas({
   sides,
   display,
   selectedId,
+  camera,
+  onCameraChange,
   onPress,
   cardAction,
   children,
@@ -51,6 +57,11 @@ export function TreeCanvas({
   // What the viewer chose to see: generations, partners, card details.
   display: TreeView
   selectedId: string | null
+  // Where to look on the first paint instead of centering on the focus. Read
+  // once: later changes come from the canvas itself.
+  camera?: Camera | null
+  // The spot the canvas settled on after it moved.
+  onCameraChange?: (camera: Camera) => void
   // A tap or click on a card, never the end of a drag.
   onPress: (id: string) => void
   // A small control pinned to a card's corner, shown on hover or keyboard focus.
@@ -85,6 +96,25 @@ export function TreeCanvas({
     pinch: null,
   })
   const samples = useRef<{ t: number; x: number; y: number }[]>([])
+  const initialCamera = useRef(camera ?? null)
+  const reported = useRef<Camera | null>(null)
+  const reportTimer = useRef<number | undefined>(undefined)
+  const reportCamera = useRef(onCameraChange)
+  reportCamera.current = onCameraChange
+
+  // Tells the page where the canvas is looking once it has stopped moving.
+  function scheduleReport() {
+    window.clearTimeout(reportTimer.current)
+    reportTimer.current = window.setTimeout(() => {
+      if (motion.current) return scheduleReport()
+      const rect = viewport.current?.getBoundingClientRect()
+      if (!rect) return
+      const next = cameraFromView(view.current, rect.width, rect.height)
+      if (sameCamera(next, reported.current)) return
+      reported.current = next
+      reportCamera.current?.(next)
+    }, CAMERA_DELAY)
+  }
 
   function paint() {
     frame.current = 0
@@ -115,6 +145,7 @@ export function TreeCanvas({
       grid.style.inset = `${-size}px`
     }
     grid.style.transform = `translate3d(${mod(x, size)}px, ${mod(y, size)}px, 0)`
+    scheduleReport()
   }
 
   function requestPaint() {
@@ -137,6 +168,7 @@ export function TreeCanvas({
       cancelAnimationFrame(frame.current)
       cancelAnimationFrame(motion.current)
       window.clearTimeout(settle.current)
+      window.clearTimeout(reportTimer.current)
     },
     [],
   )
@@ -298,18 +330,29 @@ export function TreeCanvas({
   }, [])
 
   // Center on the focus before paint, so the canvas never flashes at the origin.
-  // A new branch or view moves the focus card, so the view follows it.
+  // A spot from the URL wins on the first paint, so a reload opens where the
+  // viewer left off. A new branch or view moves the focus card, so the view
+  // follows it.
   const focusCard = placed.find((p) => p.id === focusId)
-  const firstCenter = useRef(true)
+  // The focus and its card's spot the view last followed. A run with nothing
+  // new (React runs effects twice in development) leaves the view alone.
+  const followed = useRef<string | null>(null)
   useLayoutEffect(() => {
-    const next = centered(focusId, view.current.scale)
-    if (next) {
-      if (firstCenter.current) {
-        view.current = next
-        paint()
-      } else glideTo(next)
-    }
-    firstCenter.current = false
+    const key = `${focusId}:${focusCard?.x}:${focusCard?.y}`
+    if (key === followed.current) return
+    const first = followed.current === null
+    const rect = viewport.current?.getBoundingClientRect()
+    const saved = first && initialCamera.current && rect ? initialCamera.current : null
+    const next = saved && rect ? viewFromCamera(saved, rect.width, rect.height) : centered(focusId, view.current.scale)
+    if (!next || !rect) return
+    followed.current = key
+    if (first) {
+      view.current = next
+      // The opening spot is already what the URL says, or the plain default,
+      // so it isn't reported as a move.
+      reported.current = saved ?? cameraFromView(next, rect.width, rect.height)
+      paint()
+    } else glideTo(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId, focusCard?.x, focusCard?.y])
 
