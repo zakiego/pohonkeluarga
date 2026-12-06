@@ -102,7 +102,9 @@
   color: var(--hp-ink);
   background: rgb(0 0 0 / 0.05);
 }
-.hp-nav-out {
+/* Links that only fit beside the brand from 640px; the footer has them too. */
+.hp-nav-out,
+.hp-nav-wide {
   display: none;
 }
 
@@ -436,6 +438,46 @@
   font-weight: 500;
 }
 
+/* ------------------------------------------------------------ download */
+.hp-dl-shot {
+  overflow: hidden;
+}
+.hp-dl-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hp-dl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--hp-card);
+  box-shadow: 0 0 0 1px var(--hp-ring), 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.hp-dl-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hp-dl-files .hp-code {
+  flex-basis: 100%;
+  font-size: 11px;
+}
+.hp-dl-meta {
+  margin: 24px 0 0;
+  color: var(--hp-dim);
+  font-size: 14px;
+}
+.hp-dl-meta a {
+  color: var(--hp-ink);
+  text-underline-offset: 3px;
+}
+.hp-dl-meta a:hover {
+  text-decoration: underline;
+}
+
 /* --------------------------------------------------------------- close */
 .hp-close {
   padding: 72px 0;
@@ -594,7 +636,8 @@
   .hp-header-in {
     height: 64px;
   }
-  .hp-nav-out {
+  .hp-nav-out,
+  .hp-nav-wide {
     display: inline-flex;
   }
   .hp-hero {
