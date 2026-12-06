@@ -216,6 +216,20 @@ func (a *app) personPanel(c *ui.Context) {
 					ui.Text(c, strings.Join(sub, " · ")).FontSize(14).TextColor(k.mutedText)
 				}
 			})
+			// The web's More menu. Copy ID is for agents: every MCP tool that
+			// works on one person takes it as person_id.
+			id := s.selected
+			button(c.Key("more"), tr("common.more"), variantGhost, sizeIcon, iconEllipsis).PopoverMenuButton(func(m *ui.Menu) {
+				if m.Item(tr("person.copyId")).Chosen() {
+					c.WriteClipboardThen(id, func(err error) {
+						if err != nil {
+							c.Toast(tr("errors.generic"))
+						} else {
+							c.Toast(tr("person.idCopied"))
+						}
+					})
+				}
+			}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
 			button(c, tr("common.close"), variantGhost, sizeIcon, iconX).OnClick(func() {
 				s.selected, s.detail = "", nil
 			})
@@ -223,7 +237,9 @@ func (a *app) personPanel(c *ui.Context) {
 		ui.Row(c).Gap(8).PaddingX(16).Wrap().Children(func() {
 			if s.selected != s.focus {
 				button(c, tr("tree.focus"), variantOutline, sizeSm, iconCrosshair).OnClick(func() {
-					s.focus = s.selected
+					// As the web (#24): a side picked for the last person isn't
+					// this person's choice, so open their own family first.
+					s.focus, s.branch = s.selected, ""
 					a.loadTree()
 				})
 			}

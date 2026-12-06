@@ -96,6 +96,7 @@ type fakeServer struct {
 	trees    []treeSummary
 	people   map[string][]card
 	calls    []string
+	lastArgs map[string]map[string]any
 	signOuts int
 }
 
@@ -146,6 +147,10 @@ func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 		name, _ := params["name"].(string)
 		args, _ := params["arguments"].(map[string]any)
 		f.calls = append(f.calls, name)
+		if f.lastArgs == nil {
+			f.lastArgs = map[string]map[string]any{}
+		}
+		f.lastArgs[name] = args
 		result := f.tool(name, args)
 		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": body["id"], "result": result})
 	default:
@@ -350,5 +355,80 @@ func TestSignOut(t *testing.T) {
 	a.signOut()
 	if a.screen != screenSignIn || a.api != nil || f.signOuts != 1 {
 		t.Errorf("screen %v, api %v, sign-outs %d", a.screen, a.api, f.signOuts)
+	}
+}
+
+// Center here opens the person's own family, as the web does since #24:
+// the side picked for the last person is dropped.
+func TestCenterHereDropsTheSide(t *testing.T) {
+	f := newFakeServer(t)
+	hasan, budi := "Hasan", "Budi"
+	f.people["t1"] = []card{
+		{ID: "p1", X: 120, Name: &hasan, Initials: "H", Hue: 145},
+		{ID: "p2", X: 344, Name: &budi, Initials: "B", Hue: 25},
+	}
+	a := testApp(t, f)
+	a.settings.Server = f.URL
+	a.start(f.token)
+	a.openTree("t1", "Keluarga")
+	a.tree.branch = "someone-elses-side"
+	a.loadPerson("p2")
+
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("Center here"); err != nil {
+		t.Fatalf("%v, texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	args := f.lastArgs["get_tree_view"]
+	if args["focus_person_id"] != "p2" {
+		t.Errorf("focus %v", args["focus_person_id"])
+	}
+	if _, sent := args["branch"]; sent {
+		t.Errorf("sent the old side: %v", args["branch"])
+	}
+}
+
+func TestCopyPersonID(t *testing.T) {
+	f := newFakeServer(t)
+	hasan := "Hasan"
+	f.people["t1"] = []card{{ID: "p1", X: 120, Name: &hasan, Initials: "H", Hue: 145}}
+	a := testApp(t, f)
+	a.settings.Server = f.URL
+	a.start(f.token)
+	a.openTree("t1", "Keluarga")
+	a.loadPerson("p1")
+
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("More"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Copy ID"); err != nil {
+		t.Fatalf("%v, menu %v", err, tt.Menu())
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); got != "p1" {
+		t.Errorf("clipboard %q", got)
+	}
+}
+
+// The account button opens its menu on a click, and Sign out works from it.
+func TestAccountMenuSignOut(t *testing.T) {
+	f := newFakeServer(t)
+	a := testApp(t, f)
+	a.settings.Server = f.URL
+	a.start(f.token)
+	tt := ui.NewTester(a.view, 1000, 700)
+	tt.Frame()
+	if err := tt.Click("Sign out"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Sign out"); err != nil {
+		t.Fatalf("%v, menu %v", err, tt.Menu())
+	}
+	tt.Frame()
+	if a.screen != screenSignIn || f.signOuts != 1 {
+		t.Errorf("screen %v, sign-outs %d", a.screen, f.signOuts)
 	}
 }
