@@ -117,7 +117,7 @@ function TreePage() {
     family.people[0]?.id ??
     null
   // The viewer's saved view, with what the URL holds on top.
-  const [savedView, saveView] = useTreeView()
+  const [savedView, saveView, viewLoaded] = useTreeView()
   const view = useMemo(() => ({ ...savedView, ...viewFromSearch(search) }), [savedView, search])
   const setView = (next: TreeView) => {
     saveView(next)
@@ -261,6 +261,9 @@ function TreePage() {
               selectedId={selected}
               camera={camera}
               onCameraChange={setSearch}
+              // The saved view can change the generations drawn, which moves
+              // the cards, so the canvas waits for it before its first spot.
+              ready={viewLoaded}
               // A press on someone else moves the point of view to them. A
               // second press on the person in the middle opens their details.
               onPress={(id) => (id === focusId ? setSelected(id) : centerOn(id))}

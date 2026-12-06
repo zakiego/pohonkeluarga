@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useLayoutEffect, useState, type ReactNode } from "react"
 import { SlidersHorizontalIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer"
@@ -26,15 +26,19 @@ const storageKey = "pohonkeluarga.treeView"
 
 // The viewer's saved view. It starts at the default on the server and on the
 // first render, then reads the browser's copy, so hydration never mismatches.
+// The read happens before the browser paints, and `loaded` turns true with it,
+// so the tree can wait for the view it will really show.
 // Storage can be blocked (private windows), which just means nothing is kept.
-export function useTreeView(): [TreeView, (next: TreeView) => void] {
+export function useTreeView(): [TreeView, (next: TreeView) => void, boolean] {
   const [view, setView] = useState(defaultTreeView)
-  useEffect(() => {
+  const [loaded, setLoaded] = useState(false)
+  useLayoutEffect(() => {
     try {
       setView(parseTreeView(window.localStorage.getItem(storageKey)))
     } catch {
       // Keep the default.
     }
+    setLoaded(true)
   }, [])
   const save = (next: TreeView) => {
     setView(next)
@@ -44,7 +48,7 @@ export function useTreeView(): [TreeView, (next: TreeView) => void] {
       // Keep it for this visit only.
     }
   }
-  return [view, save]
+  return [view, save, loaded]
 }
 
 const stepKey = (step: number | null) => (step === null ? "all" : String(step))

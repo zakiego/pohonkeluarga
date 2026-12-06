@@ -44,6 +44,7 @@ export function TreeCanvas({
   selectedId,
   camera,
   onCameraChange,
+  ready = true,
   onPress,
   cardAction,
   children,
@@ -62,6 +63,9 @@ export function TreeCanvas({
   camera?: Camera | null
   // The spot the canvas settled on after it moved.
   onCameraChange?: (camera: Camera) => void
+  // False while the page still waits for something that reshapes the tree
+  // (the viewer's saved view), so the first spot is picked on the final shape.
+  ready?: boolean
   // A tap or click on a card, never the end of a drag.
   onPress: (id: string) => void
   // A small control pinned to a card's corner, shown on hover or keyboard focus.
@@ -123,6 +127,9 @@ export function TreeCanvas({
     const grid = dots.current
     if (!content || !grid) return
     content.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+    // Both start hidden (see the markup), so the tree shows only once placed.
+    content.style.visibility = "visible"
+    grid.style.visibility = "visible"
     if (scale !== rasterScale.current) {
       // will-change keeps a zoom from redrawing the tree every frame. Once the
       // scale settles, dropping it for one frame redraws the text sharp. A pan
@@ -338,13 +345,18 @@ export function TreeCanvas({
   // new (React runs effects twice in development) leaves the view alone.
   const followed = useRef<string | null>(null)
   useLayoutEffect(() => {
+    if (!ready) return
     const key = `${focusId}:${focusCard?.x}:${focusCard?.y}`
     if (key === followed.current) return
     const first = followed.current === null
     const rect = viewport.current?.getBoundingClientRect()
     const saved = first && initialCamera.current && rect ? initialCamera.current : null
     const next = saved && rect ? viewFromCamera(saved, rect.width, rect.height) : centered(focusId, view.current.scale)
-    if (!next || !rect) return
+    if (!next || !rect) {
+      // Nothing to center on yet: show the tree where it is, never keep it hidden.
+      if (first) paint()
+      return
+    }
     followed.current = key
     if (first) {
       view.current = next
@@ -354,7 +366,7 @@ export function TreeCanvas({
       paint()
     } else glideTo(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, focusCard?.x, focusCard?.y])
+  }, [ready, focusId, focusCard?.x, focusCard?.y])
 
   function onPointerDown(event: ReactPointerEvent) {
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -453,9 +465,15 @@ export function TreeCanvas({
         onKeyDown={onKeyDown}
       >
         {/* Transforms are set by paint(), never by render, so a re-render
-            can't reset the view. */}
-        <div ref={dots} aria-hidden className="tree-dots pointer-events-none absolute will-change-transform" />
-        <div ref={layer} className="absolute top-0 left-0 origin-top-left will-change-transform [backface-visibility:hidden]" style={{ width, height }}>
+            can't reset the view. The server can't know the screen size, so
+            the tree and the dots start hidden and paint() shows them: a
+            reload never flashes the tree at the corner before it moves. */}
+        <div ref={dots} aria-hidden className="tree-dots pointer-events-none invisible absolute will-change-transform" />
+        <div
+          ref={layer}
+          className="invisible absolute top-0 left-0 origin-top-left will-change-transform [backface-visibility:hidden]"
+          style={{ width, height }}
+        >
           {Array.from({ length: depths }, (_, depth) => (
             <span
               key={depth}
