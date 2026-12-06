@@ -6,6 +6,7 @@ import { requireUser } from "@/server/auth"
 import { getDb } from "@/server/db/client"
 import { roles, tree, treeInvite, treeMember, user } from "@/server/db/schema"
 import { hashToken, newId, newToken } from "@/server/ids"
+import * as shareLinks from "@/server/share-links"
 
 export const listMembers = createServerFn({ method: "GET" })
   .validator(z.object({ treeId: z.string() }))
@@ -159,3 +160,32 @@ export const removeMember = createServerFn({ method: "POST" })
       .delete(treeMember)
       .where(and(eq(treeMember.treeId, data.treeId), eq(treeMember.userId, data.userId)))
   })
+
+// Read-only links that open a tree without an account.
+
+export const listShareLinks = createServerFn({ method: "GET" })
+  .validator(z.object({ treeId: z.string() }))
+  .handler(async ({ data }) => {
+    const { db } = await requireTreeRole(data.treeId, "owner")
+    return shareLinks.listShareLinks(db, data.treeId)
+  })
+
+export const createShareLink = createServerFn({ method: "POST" })
+  .validator(z.object({ treeId: z.string(), duration: z.enum(shareLinks.shareLinkDurations) }))
+  .handler(async ({ data }) => {
+    const access = await requireTreeRole(data.treeId, "owner")
+    return shareLinks.createShareLink(access, data.treeId, data.duration)
+  })
+
+export const revokeShareLink = createServerFn({ method: "POST" })
+  .validator(z.object({ treeId: z.string(), linkId: z.string() }))
+  .handler(async ({ data }) => {
+    const { db } = await requireTreeRole(data.treeId, "owner")
+    await shareLinks.revokeShareLink(db, data.treeId, data.linkId)
+  })
+
+// No session needed: the token is the access. A dead link answers null, so
+// the page can say so instead of erroring.
+export const getSharedTree = createServerFn({ method: "GET" })
+  .validator(z.object({ token: z.string().min(10).max(100) }))
+  .handler(async ({ data }) => shareLinks.readSharedTree(await getDb(), data.token))
