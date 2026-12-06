@@ -2,6 +2,13 @@
 
 The desktop app's releases, tagged `desktop-vX.Y.Z`. The update window shows the section of the version it updates to.
 
+## 0.1.1
+
+- The account button opens its menu with a normal click, so Sign out is easy to reach.
+- Center here opens that person's own side of the family.
+- Copy ID in the person panel's "…" menu, for agents.
+- Busy trees have more room between generations and clearer lines, as on the web.
+
 ## 0.1.0
 
 - First desktop app for macOS, Windows and Linux, drawn natively and looking like the web app.
