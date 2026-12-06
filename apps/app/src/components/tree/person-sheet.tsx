@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from "react"
-import { CopyIcon, EllipsisIcon, GripVerticalIcon, HeartIcon, Link2OffIcon, PencilIcon, PlusIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon } from "lucide-react"
+import { CopyIcon, EllipsisIcon, GripVerticalIcon, HeartIcon, Link2OffIcon, PencilIcon, PlusIcon, RouteIcon, Trash2Icon, UserRoundPlusIcon, UsersRoundIcon } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PersonAvatar } from "@/components/person-avatar"
 import { SortableHandle, SortableItem, SortableList } from "@/components/sortable-list"
@@ -35,10 +35,15 @@ type Props = {
   family: Family
   personId: string | null
   focusId: string | null
+  // The other end of the connection on screen, if one is.
+  connectedId?: string | null
   canEdit: boolean
   onClose: () => void
   onOpen: (id: string) => void
   onFocus: (id: string) => void
+  // Shows how this person is related to the focus. On the focus, picks the
+  // other person first.
+  onConnect: (id: string) => void
   onEdit: (person: PersonView) => void
   onAddRelative: (type: RelativeType, personId: string) => void
   onEditLink: (target: LinkTarget) => void
@@ -96,9 +101,11 @@ function PersonDetails({
   family,
   person,
   focusId,
+  connectedId,
   canEdit,
   onOpen,
   onFocus,
+  onConnect,
   onEdit,
   onAddRelative,
   onEditLink,
@@ -240,6 +247,13 @@ function PersonDetails({
       )}
       <div className="flex flex-wrap gap-2 px-4 pb-4">
         {person.id !== focusId && action(<UsersRoundIcon data-icon="inline-start" />, t("tree.focus"), () => onFocus(person.id))}
+        {person.id !== connectedId &&
+          family.people.length > 1 &&
+          action(
+            <RouteIcon data-icon="inline-start" />,
+            person.id === focusId ? t("tree.connectionTo") : t("tree.connection"),
+            () => onConnect(person.id),
+          )}
         {canEdit && (
           <>
             {action(<PencilIcon data-icon="inline-start" />, t("common.edit"), () => onEdit(person))}

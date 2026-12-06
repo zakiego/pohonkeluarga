@@ -13,6 +13,7 @@ import { PersonForm, type PersonFormValues } from "@/components/tree/person-form
 import { PersonSheet, type LinkRef } from "@/components/tree/person-sheet"
 import { LinkForm, type LinkTarget } from "@/components/tree/link-form"
 import { PersonSearch } from "@/components/tree/person-search"
+import { ConnectionBar, ConnectionPicker } from "@/components/tree/connection-bar"
 import { RelativeDialog, type RelativeLink, type RelativeType } from "@/components/tree/relative-dialog"
 import { TreeCanvas } from "@/components/tree/tree-canvas"
 import { ViewSettings } from "@/components/tree/view-settings"
@@ -88,8 +89,10 @@ function TreePage() {
   // entry keeps the back button for leaving the tree, not undoing each tap.
   const setSearch = (patch: Partial<TreeSearch>) =>
     void navigate({ search: (prev) => compact({ ...prev, ...patch }), replace: true, resetScroll: false })
+  const explorer = useTreeExplorer(family, data.tree.rootPersonId, search, setSearch)
   const { focusId, rootId, sides, branch, branchItems, pickBranch, view, setView, viewLoaded, selected, setSelected, camera, centerOn } =
-    useTreeExplorer(family, data.tree.rootPersonId, search, setSearch)
+    explorer
+  const { withId, connection, connectionKin, connect, closeConnection, picker, setPickerOpen, startConnection } = explorer
   const [editing, setEditing] = useState<PersonView | null>(null)
   const [creating, setCreating] = useState(false)
   const [relative, setRelative] = useState<{ type: RelativeType; personId: string } | null>(null)
@@ -148,7 +151,7 @@ function TreePage() {
             {focusId && (
               <PersonSearch
                 family={family}
-                disabled={creating || Boolean(editing) || Boolean(relative) || Boolean(linkTarget)}
+                disabled={creating || Boolean(editing) || Boolean(relative) || Boolean(linkTarget) || picker.open}
                 onPick={centerOn}
               />
             )}
@@ -180,6 +183,7 @@ function TreePage() {
               focusId={focusId}
               rootId={rootId!}
               sides={sides}
+              connection={connection}
               display={view}
               selectedId={selected}
               camera={camera}
@@ -189,7 +193,8 @@ function TreePage() {
               ready={viewLoaded}
               // A press on someone else moves the point of view to them. A
               // second press on the person in the middle opens their details.
-              onPress={(id) => (id === focusId ? setSelected(id) : centerOn(id))}
+              // On a connection every press opens details, so the line stays put.
+              onPress={(id) => (id === focusId || connection ? setSelected(id) : centerOn(id))}
               cardAction={
                 canEdit
                   ? (id) => (
@@ -214,13 +219,23 @@ function TreePage() {
                   : undefined
               }
             >
-              <ViewSettings
-                view={view}
-                onChange={setView}
-                branches={branchItems}
-                branch={branch!}
-                onBranchChange={pickBranch}
-              />
+              {connection && withId ? (
+                <ConnectionBar
+                  from={family.byId.get(focusId)!}
+                  to={family.byId.get(withId)!}
+                  kin={connectionKin}
+                  onSwap={() => connect(withId, focusId)}
+                  onClose={closeConnection}
+                />
+              ) : (
+                <ViewSettings
+                  view={view}
+                  onChange={setView}
+                  branches={branchItems}
+                  branch={branch!}
+                  onBranchChange={pickBranch}
+                />
+              )}
             </TreeCanvas>
           ) : (
             <Empty className="absolute inset-0">
@@ -243,6 +258,7 @@ function TreePage() {
           family={family}
           personId={selected}
           focusId={focusId}
+          connectedId={withId}
           canEdit={canEdit}
           onClose={() => setSelected(null)}
           onOpen={setSelected}
@@ -252,6 +268,7 @@ function TreePage() {
             // card is just browsing, so it doesn't change the tree for others.
             if (canEdit) void setRootPerson({ data: { treeId, personId: id } })
           }}
+          onConnect={startConnection}
           onEdit={setEditing}
           onAddRelative={(type, personId) => setRelative({ type, personId })}
           onEditLink={setLinkTarget}
@@ -268,6 +285,16 @@ function TreePage() {
             if (done.ok) setSelected(null)
           }}
         />
+
+        {focusId && (
+          <ConnectionPicker
+            family={family}
+            focusId={focusId}
+            picker={picker}
+            onOpenChange={setPickerOpen}
+            onPick={(id) => connect(focusId, id)}
+          />
+        )}
 
         <FormSheet
           open={creating || Boolean(editing)}
