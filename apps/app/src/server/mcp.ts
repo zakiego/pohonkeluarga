@@ -5,7 +5,7 @@
 import { count, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { translate } from "@/i18n/format"
-import { eldestFirstIds } from "@/lib/age"
+import { childrenInOrder, eldestFirstIds } from "@/lib/age"
 import { childIds, indexFamily, parentIds, partnerIds, siblingIds } from "@/lib/family"
 import { kinshipFrom, kinshipKey } from "@/lib/kinship"
 import { AppError, treeAccessFor } from "./access"
@@ -218,7 +218,7 @@ const tools: Tool[] = [
           kind: (index.parentsOf.get(me.id) ?? []).find((l) => l.parentId === p.id)?.kind ?? "biological",
         })),
         partners,
-        children: relatives(eldest(childIds(index, me.id))).map((c) => ({
+        children: relatives(childrenInOrder(index, childIds(index, me.id), byId)).map((c) => ({
           ...c,
           kind: (index.childrenOf.get(me.id) ?? []).find((l) => l.childId === c.id)?.kind ?? "biological",
         })),
@@ -277,6 +277,18 @@ const tools: Tool[] = [
       const access = await treeAccessFor(user, args.tree_id, "editor")
       const current = await people.requirePerson(access, args.tree_id, args.person_id)
       await people.updatePerson(access, args.tree_id, args.person_id, toFields(args, current as people.PersonFields))
+      return { ok: true }
+    },
+  },
+  {
+    name: "set_children_order",
+    description:
+      "Put a person's children in order, eldest first. Pass every child's id; each gets birth order 1, 2, 3 and so on. Children of different marriages can be ordered together. Needs editor access.",
+    input: z.object({ tree_id: id, person_id: id, child_ids: people.childOrder.describe("All of this person's children, eldest first") }),
+    readOnly: false,
+    run: async (user, args: { tree_id: string; person_id: string; child_ids: string[] }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      await people.setChildrenOrder(access, args.tree_id, args.person_id, args.child_ids)
       return { ok: true }
     },
   },

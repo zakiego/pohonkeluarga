@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { type AgeFacts, compareAge, eldestFirst } from "./age"
+import { type AgeFacts, childrenInOrder, compareAge, eldestFirst } from "./age"
 import { indexFamily, type ParentLink } from "./family"
 
 // Everyone in `kids` is a child of every parent in `parents`.
@@ -105,5 +105,65 @@ describe("compareAge", () => {
     const b = { id: "b", birthDate: null, birthOrder: 2 }
     expect(compareAge(a, b, true)).toBeLessThan(0)
     expect(compareAge(a, b, false)).toBeNull()
+  })
+})
+
+describe("childrenInOrder", () => {
+  // Dad's children from two marriages: a and b with mom, c with mom2.
+  const index = indexFamily(
+    links([
+      { parents: ["dad", "mom"], kids: ["a", "b"] },
+      { parents: ["dad", "mom2"], kids: ["c"] },
+    ]),
+    [],
+  )
+  const order = (people: AgeFacts[]) =>
+    childrenInOrder(
+      index,
+      people.map((p) => p.id),
+      new Map(people.map((p) => [p.id, p])),
+    )
+
+  it("keeps a hand-set order across marriages, even against dates", () => {
+    expect(
+      order([
+        { id: "a", birthDate: "1980", birthOrder: 2 },
+        { id: "b", birthDate: "1982", birthOrder: 3 },
+        { id: "c", birthDate: "1990", birthOrder: 1 },
+      ]),
+    ).toEqual(["c", "a", "b"])
+  })
+
+  it("keeps the hand order when a child without a birth order is added", () => {
+    expect(
+      order([
+        { id: "a", birthDate: "1980", birthOrder: 2 },
+        { id: "b", birthDate: "1982", birthOrder: 3 },
+        { id: "c", birthDate: "1990", birthOrder: 1 },
+        { id: "new", birthDate: null, birthOrder: null },
+      ]),
+    ).toEqual(["c", "a", "b", "new"])
+  })
+
+  it("never lists a younger full sibling before an older one", () => {
+    // c before a by hand, a before b by date, b before c by date: the facts
+    // loop, so the earliest date breaks it and a stays b's Kakak.
+    expect(
+      order([
+        { id: "c", birthDate: "1990", birthOrder: 1 },
+        { id: "a", birthDate: "1980", birthOrder: 2 },
+        { id: "b", birthDate: "1982", birthOrder: null },
+      ]),
+    ).toEqual(["a", "b", "c"])
+  })
+
+  it("is eldest first when nobody has a birth order", () => {
+    expect(
+      order([
+        { id: "c", birthDate: "1990" },
+        { id: "a", birthDate: "1980" },
+        { id: "b", birthDate: null },
+      ]),
+    ).toEqual(["a", "c", "b"])
   })
 })

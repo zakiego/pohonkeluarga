@@ -31,10 +31,11 @@ Use your own host in place of `pohonkeluarga.zakiego.com` when you self-host.
 | `find_people` | Search by name or any nickname, returning each person's `nicknames` |
 | `get_tree` | Everyone in a tree with their `nicknames`, plus parent and partner links |
 | `get_tree_view` | The tree laid out as the app's canvas draws it around a `focus_person_id`: each card's position, name, nickname, years and relation to the focus in Indonesian and English, the lines as SVG path data, and the sides of the family to pick with `branch`. For clients that draw the tree, like the [desktop app](/docs/desktop) |
-| `get_person` | One person (with `nicknames`) and their parents, partners, children and siblings, each labeled in Indonesian and English. Children and siblings come eldest first. Every relative carries their `nicknames`. Each parent and child has a `kind`, and each partner has `start_date`, `end_date` and `end_reason` |
+| `get_person` | One person (with `nicknames`) and their parents, partners, children and siblings, each labeled in Indonesian and English. Children come in the order set for them, otherwise eldest first, and siblings eldest first. Every relative carries their `nicknames`. Each parent and child has a `kind`, and each partner has `start_date`, `end_date` and `end_reason` |
 | `relationship_between` | What one person calls another, like `Mertua` or `Father-in-law` |
 | `add_person` | Add someone, with `nicknames` as a list, optionally linked as a parent, child or partner. The `relation` takes a `kind` for a parent or child and an `end_reason` for a partner |
 | `update_person` | Change only the fields you pass. `nicknames` replaces the whole list |
+| `set_children_order` | Put all of a person's `child_ids` in order, eldest first. Each child gets `birth_order` 1, 2, 3 and so on |
 | `link_parent` | Record a parent and child (biological, adopted or step) |
 | `update_parent_link` | Change how a parent is linked, like marking a child adopted |
 | `link_partners` | Record a marriage, with optional start and end |
@@ -60,6 +61,12 @@ Families often know who came first long after the dates are forgotten. `birth_or
 
 ```json
 { "tree_id": "<tree>", "person_id": "<person>", "birth_order": 4 }
+```
+
+To order all of one person's children at once, call `set_children_order` with every child's id, eldest first. Children of different marriages can go in one list, and `get_person` then lists them in that order. A list that leaves out one of the children, or holds someone else's child, is refused.
+
+```json
+{ "tree_id": "<tree>", "person_id": "<parent>", "child_ids": ["<eldest>", "<second>", "<third>"] }
 ```
 
 ### Unknown people

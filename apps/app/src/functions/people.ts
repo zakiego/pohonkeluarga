@@ -39,6 +39,12 @@ export const updatePerson = createServerFn({ method: "POST" })
     people.updatePerson(await requireTreeRole(data.treeId, "editor"), data.treeId, data.personId, data.person),
   )
 
+export const setChildrenOrder = createServerFn({ method: "POST" })
+  .validator(z.object({ treeId: z.string(), personId: z.string(), childIds: people.childOrder }))
+  .handler(async ({ data }) =>
+    people.setChildrenOrder(await requireTreeRole(data.treeId, "editor"), data.treeId, data.personId, data.childIds),
+  )
+
 export const deletePerson = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), personId: z.string() }))
   .handler(async ({ data }) => people.deletePerson(await requireTreeRole(data.treeId, "editor"), data.treeId, data.personId))
