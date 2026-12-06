@@ -26,7 +26,7 @@ export function baseOptions(): BaseLayoutProps {
         </span>
       ),
     },
-    links: [{ text: "Docs", url: "/docs", active: "nested-url" }, appLink],
+    links: [{ text: "Docs", url: "/docs", active: "nested-url" }, { text: "Download", url: "/download", active: "url" }, appLink],
   }
 }
 

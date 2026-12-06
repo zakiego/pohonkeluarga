@@ -14,6 +14,7 @@ export const viewport: Viewport = {
 const FOOTER_LINKS = [
   { href: "/docs", text: "Docs" },
   { href: "/docs/changelog", text: "Changelog" },
+  { href: "/download", text: "Download" },
   { href: githubUrl, text: "GitHub", external: true },
   { href: "/llms.txt", text: "llms.txt" },
 ]
@@ -37,6 +38,9 @@ export default function Layout({ children }: LayoutProps<"/">) {
             <a href={githubUrl} className="hp-nav hp-nav-out">
               GitHub <span aria-hidden="true">↗</span>
             </a>
+            <Link href="/download" className="hp-nav hp-nav-wide">
+              Download
+            </Link>
             {/* The app is on the same host, not a page of this site, so it's
                 a plain link with no client-side routing. */}
             <a href="/app" className="hp-btn hp-btn-primary">
