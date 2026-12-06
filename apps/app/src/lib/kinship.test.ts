@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { demoLinks, demoPartnerships, demoPeople } from "./demo-family"
 import { indexFamily } from "./family"
-import { kinshipFrom, kinshipKey } from "./kinship"
+import { connectionPath, kinshipFrom, kinshipKey } from "./kinship"
 
 describe("kinship from Budi", () => {
   const kin = kinshipFrom(indexFamily(demoLinks, demoPartnerships), demoPeople, "budi")
@@ -157,5 +157,35 @@ describe("kinship in blended families", () => {
 
   it("names a step parent's own child as a step sibling", () => {
     expect(kin("kid", "stepson")).toBe("step_sibling")
+  })
+})
+
+describe("connectionPath", () => {
+  const index = indexFamily(demoLinks, demoPartnerships)
+
+  it("goes up to the shared grandparent and down to a cousin", () => {
+    expect(connectionPath(index, "budi", "fajar")).toEqual({
+      ids: ["budi", "hasan", "rahman", "rukayah", "fajar"],
+      steps: ["u", "u", "d", "d"],
+    })
+  })
+
+  it("crosses a partner to reach in-laws", () => {
+    expect(connectionPath(index, "budi", "wahyu")).toEqual({ ids: ["budi", "sari", "wahyu"], steps: ["p", "u"] })
+  })
+
+  it("is the same line the kinship label reads", () => {
+    const kin = kinshipFrom(index, demoPeople, "budi")
+    expect(kin.get("fajar")).toBe("cousin")
+    expect(connectionPath(index, "budi", "fajar")!.steps.join("")).toBe("uudd")
+  })
+
+  it("is just the person when both ends are the same", () => {
+    expect(connectionPath(index, "budi", "budi")).toEqual({ ids: ["budi"], steps: [] })
+  })
+
+  it("is null when no line joins them", () => {
+    const apart = indexFamily([{ id: "l1", parentId: "a", childId: "b", kind: "biological" }], [])
+    expect(connectionPath(apart, "a", "z")).toBeNull()
   })
 })

@@ -204,6 +204,12 @@ export const id = {
     generations: "Generasi",
     show: "Tampilkan",
     from: "Dari {name}",
+    connection: "Jalur",
+    connectionTo: "Jalur ke…",
+    connectionHint: "Pilih orang untuk melihat jalurnya dari {name}",
+    notConnected: "Tidak terhubung",
+    swap: "Balik arah",
+    closeConnection: "Kembali ke pohon",
   },
   sharing: {
     useOtherAccount: "Pakai akun lain",

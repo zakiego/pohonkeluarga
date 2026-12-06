@@ -202,6 +202,12 @@ export const en: Messages = {
     generations: "Generations",
     show: "Show",
     from: "From {name}",
+    connection: "Connection",
+    connectionTo: "Connection to…",
+    connectionHint: "Pick someone to see how they're related to {name}",
+    notConnected: "Not connected",
+    swap: "Reverse",
+    closeConnection: "Back to tree",
   },
   sharing: {
     useOtherAccount: "Use another account",

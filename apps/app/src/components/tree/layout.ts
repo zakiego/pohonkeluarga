@@ -1,6 +1,7 @@
 import { eldestFirstIds } from "@/lib/age"
 import { pathDown } from "@/lib/branches"
 import { childIds, isAncestor, partnerIds } from "@/lib/family"
+import type { KinStep } from "@/lib/kinship"
 import type { Family } from "./family"
 
 export const CARD_W = 184
@@ -511,4 +512,79 @@ function unitBuilder(family: Family, focusId: string | undefined, formerPartners
   }
 
   return { used, lines, anchors, otherParents, build, place, placeRow }
+}
+
+// Room between two columns of a connection where the line turns from going
+// up to going down (or back), so the person at the turn can sit between them.
+const TURN_GAP = 48
+// Rows sit closer than in the full tree: with one card a row there's no fan
+// of children to make room for, and a long line still fits a screen.
+const CONNECTION_ROW_GAP = 88
+
+// The line of people between two relatives, drawn on its own like a family
+// chart: up the generations from the first person, across a partner, and down
+// to the second. A run of steps the same way stacks in one column. A partner
+// sits beside, and a turn starts a new column with the person at the turn
+// centered over (or under) both, so a cousin reads as a peak through the
+// shared grandparent. Columns only grow to the right, so cards never overlap.
+// `steps` may stop short of `ids` (two people with no line between them):
+// the rest sit beside each other with no line.
+export function layoutConnection(family: Family, connection: { ids: string[]; steps: (KinStep | null)[] }) {
+  const { ids, steps } = connection
+  const rows: number[] = [0]
+  const cols: number[] = [0]
+  const gaps: number[] = [0]
+  let row = 0
+  let col = 0
+  let heading: "u" | "d" | null = null
+  for (let i = 1; i < ids.length; i++) {
+    const step = steps[i - 1] ?? null
+    if (step === "u" || step === "d") {
+      if (heading && heading !== step) {
+        col += 1
+        gaps[col] = TURN_GAP
+      }
+      heading = step
+      row += step === "u" ? -1 : 1
+    } else {
+      col += 1
+      gaps[col] = step === "p" ? PARTNER_GAP : TURN_GAP
+      heading = null
+    }
+    rows.push(row)
+    cols.push(col)
+  }
+  const colX: number[] = []
+  gaps.forEach((gap, i) => (colX[i] = i === 0 ? 0 : colX[i - 1]! + CARD_W + gap))
+  const top = Math.min(...rows)
+  const placed: Placed[] = ids.map((id, i) => {
+    const before = steps[i - 1]
+    const after = steps[i]
+    // The person at a turn is the shared parent (or child) of both sides.
+    const turn = (before === "u" && after === "d") || (before === "d" && after === "u")
+    const x = turn ? (colX[cols[i]!]! + colX[cols[i]! + 1]!) / 2 : colX[cols[i]!]!
+    const depth = rows[i]! - top
+    return { id, x, y: depth * (CARD_H + CONNECTION_ROW_GAP), depth }
+  })
+  const sink = { lines: [] as Line[], knots: [] as Knot[] }
+  for (let i = 0; i < steps.length && i + 1 < placed.length; i++) {
+    const step = steps[i]
+    const a = placed[i]!
+    const b = placed[i + 1]!
+    if (step === "u" || step === "d") {
+      const [parent, child] = step === "u" ? [b, a] : [a, b]
+      const kind = (family.index.parentsOf.get(child.id) ?? []).find((l) => l.parentId === parent.id)?.kind ?? "biological"
+      sink.lines.push({ d: curve(parent.x + CARD_W / 2, parent.y + CARD_H, child.x + CARD_W / 2, child.y), kind })
+    } else if (step === "p") {
+      const [l, r] = a.x < b.x ? [a, b] : [b, a]
+      const y = a.y + CARD_H / 2
+      sink.lines.push({ d: `M${l.x + CARD_W} ${y}H${r.x}`, kind: "partner" })
+      const link = (family.index.partnersOf.get(a.id) ?? []).find((p) => p.personAId === b.id || p.personBId === b.id)
+      if (link) sink.knots.push({ x: (l.x + CARD_W + r.x) / 2, y, ended: link.endReason === "divorced" })
+    }
+  }
+  const { lines, knots } = sink
+  const depths = Math.max(...placed.map((p) => p.depth)) + 1
+  const width = Math.max(...placed.map((p) => p.x + CARD_W))
+  return { placed, lines, knots, depths, width, height: depths * (CARD_H + CONNECTION_ROW_GAP) - CONNECTION_ROW_GAP }
 }

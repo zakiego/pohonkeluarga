@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useT } from "@/i18n/context"
-import { kinshipFrom, kinshipKey } from "@/lib/kinship"
+import { kinshipFrom, kinshipKey, type Connection } from "@/lib/kinship"
 import { cardNickname, isUnnamed, lifespan } from "@/lib/person"
 import { cn } from "@/lib/utils"
 import type { Family } from "./family"
 import type { TreeView } from "@/lib/tree-view"
 import { MAX_ZOOM, MIN_ZOOM, cameraFromView, sameCamera, viewFromCamera, type Camera, type CanvasView } from "@/lib/tree-camera"
-import { CARD_H, CARD_W, ROW_GAP, layoutBothSides, layoutTree, type SidesToJoin } from "./layout"
+import { CARD_H, CARD_W, ROW_GAP, layoutBothSides, layoutConnection, layoutTree, type SidesToJoin } from "./layout"
 
 type View = CanvasView
 
@@ -40,6 +40,7 @@ export function TreeCanvas({
   focusId,
   rootId,
   sides,
+  connection,
   display,
   selectedId,
   camera,
@@ -55,6 +56,9 @@ export function TreeCanvas({
   rootId: string
   // The father's and mother's branches to draw side by side instead, from bothSides.
   sides?: SidesToJoin | null
+  // Only the line of people from the focus to someone else, drawn on its own
+  // instead of the branch. Steps may stop short when no line joins the two.
+  connection?: { ids: string[]; steps: Connection["steps"] } | null
   // What the viewer chose to see: generations, partners, card details.
   display: TreeView
   selectedId: string | null
@@ -77,9 +81,12 @@ export function TreeCanvas({
   const nameOf = usePersonName()
   const kin = useMemo(() => kinshipFrom(family.index, family.people, focusId), [family, focusId])
   const { placed, lines, knots, depths, width, height } = useMemo(() => {
+    if (connection) return layoutConnection(family, connection)
     const options = { focusId, below: display.below, formerPartners: display.formerPartners }
     return sides ? layoutBothSides(family, sides, options) : layoutTree(family, rootId, options)
-  }, [family, rootId, sides, focusId, display.below, display.formerPartners])
+  }, [family, rootId, sides, connection, focusId, display.below, display.formerPartners])
+  // The other end of a connection is marked like the focus.
+  const otherEnd = connection ? connection.ids[connection.ids.length - 1] : null
   const viewport = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const dots = useRef<HTMLDivElement>(null)
@@ -234,9 +241,23 @@ export function TreeCanvas({
     }
   }
 
+  // The whole connection in view, centered between the bar on top and the
+  // legend and zoom buttons at the bottom.
+  function fitted(): View | null {
+    const rect = viewport.current?.getBoundingClientRect()
+    if (!rect) return null
+    const top = 72
+    const bottom = 112
+    const room = Math.max(1, rect.height - top - bottom)
+    const scale = Math.max(MIN_SCALE, Math.min(1, (rect.width - 32) / width, room / height))
+    return { scale, x: (rect.width - width * scale) / 2, y: top + (room - height * scale) / 2 }
+  }
+
   function fit() {
     const rect = viewport.current?.getBoundingClientRect()
     if (!rect) return
+    const whole = connection && fitted()
+    if (whole) return glideTo(whole)
     const scale = Math.min(1, (rect.width - 32) / width, (rect.height - 120) / height)
     glideTo({ scale, x: (rect.width - width * scale) / 2, y: 40 })
   }
@@ -340,33 +361,56 @@ export function TreeCanvas({
   // A spot from the URL wins on the first paint, so a reload opens where the
   // viewer left off. A new branch or view moves the focus card, so the view
   // follows it.
+  // A connection is framed whole instead.
   const focusCard = placed.find((p) => p.id === focusId)
+  const connectionKey = connection ? `${connection.ids.join(">")}:${width}:${height}` : null
   // The focus and its card's spot the view last followed. A run with nothing
   // new (React runs effects twice in development) leaves the view alone.
   const followed = useRef<string | null>(null)
+  const wasConnection = useRef(false)
   useLayoutEffect(() => {
     if (!ready) return
-    const key = `${focusId}:${focusCard?.x}:${focusCard?.y}`
+    const key = connectionKey ?? `${focusId}:${focusCard?.x}:${focusCard?.y}`
     if (key === followed.current) return
     const first = followed.current === null
+    // A connection opened, left or reversed: a whole new set of cards.
+    const swapped = !first && (connectionKey !== null || wasConnection.current)
     const rect = viewport.current?.getBoundingClientRect()
     const saved = first && initialCamera.current && rect ? initialCamera.current : null
-    const next = saved && rect ? viewFromCamera(saved, rect.width, rect.height) : centered(focusId, view.current.scale)
+    const next =
+      saved && rect
+        ? viewFromCamera(saved, rect.width, rect.height)
+        : connectionKey
+          ? fitted()
+          : // Back from a connection at its own zoom, which may be far out.
+            centered(focusId, swapped ? 1 : view.current.scale)
     if (!next || !rect) {
       // Nothing to center on yet: show the tree where it is, never keep it hidden.
       if (first) paint()
       return
     }
     followed.current = key
+    wasConnection.current = connectionKey !== null
     if (first) {
       view.current = next
       // The opening spot is already what the URL says, or the plain default,
       // so it isn't reported as a move.
       reported.current = saved ?? cameraFromView(next, rect.width, rect.height)
       paint()
+    } else if (swapped) {
+      // Opening, leaving or reversing a connection swaps every card at once.
+      // A glide would carry the new cards from a frame meant for the old
+      // ones, so the view jumps and the new set fades in instead.
+      stopMotion()
+      setView(next)
+      const el = layer.current
+      if (el && !reducedMotion()) {
+        el.getAnimations().forEach((a) => a.cancel())
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" })
+      }
     } else glideTo(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, focusId, focusCard?.x, focusCard?.y])
+  }, [ready, focusId, focusCard?.x, focusCard?.y, connectionKey])
 
   function onPointerDown(event: ReactPointerEvent) {
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -474,7 +518,8 @@ export function TreeCanvas({
           className="invisible absolute top-0 left-0 origin-top-left will-change-transform [backface-visibility:hidden]"
           style={{ width, height }}
         >
-          {Array.from({ length: depths }, (_, depth) => (
+          {/* A connection's rows are generations apart, but not numbered from the top of the family. */}
+          {!connection && Array.from({ length: depths }, (_, depth) => (
             <span
               key={depth}
               className="absolute left-0 text-xs font-medium text-muted-foreground"
@@ -515,8 +560,8 @@ export function TreeCanvas({
                   title={nameOf(person)}
                   className={cn(
                     "flex size-full items-center gap-2.5 rounded-xl bg-card px-2.5 text-left shadow-xs ring-1 ring-foreground/10 transition-[box-shadow] duration-150 group-hover/card:ring-foreground/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                    id === focusId && "ring-2 ring-primary group-hover/card:ring-primary",
-                    id === selectedId && id !== focusId && "ring-2 ring-foreground/40",
+                    (id === focusId || id === otherEnd) && "ring-2 ring-primary group-hover/card:ring-primary",
+                    id === selectedId && id !== focusId && id !== otherEnd && "ring-2 ring-foreground/40",
                   )}
                 >
                   <PersonAvatar person={person} className="size-8 text-xs" />

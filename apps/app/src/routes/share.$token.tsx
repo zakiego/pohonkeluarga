@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { buildFamily } from "@/components/tree/family"
+import { ConnectionBar, ConnectionPicker } from "@/components/tree/connection-bar"
 import { PersonSearch } from "@/components/tree/person-search"
 import { PersonSheet } from "@/components/tree/person-sheet"
 import { TreeCanvas } from "@/components/tree/tree-canvas"
@@ -75,8 +76,10 @@ function SharedTree({ data }: { data: SharedData }) {
   )
   const setSearch = (patch: Partial<TreeSearch>) =>
     void navigate({ search: (prev) => compact({ ...prev, ...patch }), replace: true, resetScroll: false })
+  const explorer = useTreeExplorer(family, data.tree.rootPersonId, search, setSearch)
   const { focusId, rootId, sides, branch, branchItems, pickBranch, view, setView, viewLoaded, selected, setSelected, camera, centerOn } =
-    useTreeExplorer(family, data.tree.rootPersonId, search, setSearch)
+    explorer
+  const { withId, connection, connectionKin, connect, closeConnection, picker, setPickerOpen, startConnection } = explorer
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -90,7 +93,7 @@ function SharedTree({ data }: { data: SharedData }) {
             </Badge>
           </>
         }
-        actions={focusId && <PersonSearch family={family} disabled={false} onPick={centerOn} />}
+        actions={focusId && <PersonSearch family={family} disabled={picker.open} onPick={centerOn} />}
       />
       <main className="relative flex min-h-0 flex-1 flex-col">
         <div className="relative min-h-[calc(100dvh-3.5rem)] flex-1">
@@ -100,14 +103,26 @@ function SharedTree({ data }: { data: SharedData }) {
               focusId={focusId}
               rootId={rootId!}
               sides={sides}
+              connection={connection}
               display={view}
               selectedId={selected}
               camera={camera}
               onCameraChange={setSearch}
               ready={viewLoaded}
-              onPress={(id) => (id === focusId ? setSelected(id) : centerOn(id))}
+              // On a connection every press opens details, so the line stays put.
+              onPress={(id) => (id === focusId || connection ? setSelected(id) : centerOn(id))}
             >
-              <ViewSettings view={view} onChange={setView} branches={branchItems} branch={branch!} onBranchChange={pickBranch} />
+              {connection && withId ? (
+                <ConnectionBar
+                  from={family.byId.get(focusId)!}
+                  to={family.byId.get(withId)!}
+                  kin={connectionKin}
+                  onSwap={() => connect(withId, focusId)}
+                  onClose={closeConnection}
+                />
+              ) : (
+                <ViewSettings view={view} onChange={setView} branches={branchItems} branch={branch!} onBranchChange={pickBranch} />
+              )}
             </TreeCanvas>
           ) : (
             <Empty className="absolute inset-0">
@@ -122,10 +137,12 @@ function SharedTree({ data }: { data: SharedData }) {
           family={family}
           personId={selected}
           focusId={focusId}
+          connectedId={withId}
           canEdit={false}
           onClose={() => setSelected(null)}
           onOpen={setSelected}
           onFocus={centerOn}
+          onConnect={startConnection}
           onEdit={noop}
           onAddRelative={noop}
           onEditLink={noop}
@@ -133,6 +150,16 @@ function SharedTree({ data }: { data: SharedData }) {
           onDelete={asyncNoop}
           onReorderChildren={asyncNoop}
         />
+
+        {focusId && (
+          <ConnectionPicker
+            family={family}
+            focusId={focusId}
+            picker={picker}
+            onOpenChange={setPickerOpen}
+            onPick={(id) => connect(focusId, id)}
+          />
+        )}
       </main>
     </div>
   )

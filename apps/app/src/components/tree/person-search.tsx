@@ -1,14 +1,11 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { SearchIcon } from "lucide-react"
-import { PersonAvatar } from "@/components/person-avatar"
-import { usePersonName } from "@/components/person-name"
 import { Button } from "@/components/ui/button"
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Kbd } from "@/components/ui/kbd"
 import { useT } from "@/i18n/context"
-import { lifespan } from "@/lib/person"
 import { isMacPlatform, isSearchShortcut } from "@/lib/search-shortcut"
 import type { Family } from "./family"
+import { PersonPicker } from "./person-picker"
 
 // Whether this browser runs on Apple hardware, known only after the page
 // mounts so the server render and the first client render agree.
@@ -35,7 +32,6 @@ export function PersonSearch({
   onPick: (id: string) => void
 }) {
   const { t } = useT()
-  const nameOf = usePersonName()
   const mac = useMac()
   const [open, setOpen] = useState(false)
   // A fresh list each time it opens, so the last search doesn't linger.
@@ -52,11 +48,6 @@ export function PersonSearch({
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [disabled, mac])
-
-  const people = useMemo(
-    () => [...family.people].sort((a, b) => nameOf(a).localeCompare(nameOf(b))),
-    [family.people, nameOf],
-  )
 
   return (
     <>
@@ -79,34 +70,15 @@ export function PersonSearch({
           </Kbd>
         )}
       </Button>
-      <CommandDialog open={open} onOpenChange={setOpen} title={t("tree.search")} description={t("tree.searchHint")}>
-        <Command key={session}>
-          <CommandInput placeholder={t("person.search")} autoFocus />
-          <CommandList className="max-h-[min(24rem,60dvh)]">
-            <CommandEmpty className="empty:py-0">{t("person.noResults")}</CommandEmpty>
-            <CommandGroup>
-              {people.map((p) => (
-                <CommandItem
-                  key={p.id}
-                  value={p.id}
-                  keywords={p.nicknames}
-                  // The list picks one person, so the checkmark slot goes and
-                  // the years sit at the right edge.
-                  className="[&>svg:last-child]:hidden"
-                  onSelect={() => {
-                    setOpen(false)
-                    onPick(p.id)
-                  }}
-                >
-                  <PersonAvatar person={p} className="size-6 text-[10px]" />
-                  <span className="truncate">{nameOf(p)}</span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{lifespan(p)}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      <PersonPicker
+        session={session}
+        family={family}
+        open={open}
+        onOpenChange={setOpen}
+        title={t("tree.search")}
+        description={t("tree.searchHint")}
+        onPick={onPick}
+      />
     </>
   )
 }
