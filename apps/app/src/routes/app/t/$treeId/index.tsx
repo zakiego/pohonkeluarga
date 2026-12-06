@@ -159,13 +159,13 @@ function TreePage() {
   // `focus`, `person` would also move the middle of the tree.
   const setSelected = (id: string | null) => setSearch({ person: id ?? undefined, focus: focusId ?? undefined })
   // Moves the point of view to this person: the canvas centers on them and
-  // kinship labels read from them. `open` shows their details as well.
-  function centerOn(id: string, { open = false } = {}) {
+  // kinship labels read from them.
+  function centerOn(id: string) {
     // A side picked for the last person isn't this person's choice. It can
     // still match one of their sides (a husband reaches his wife's family), so
     // drop it and open their own family first.
     // The canvas glides to them and reports its new spot, so the old one goes.
-    setSearch({ focus: id, branch: undefined, person: open ? id : undefined, x: undefined, y: undefined, zoom: undefined })
+    setSearch({ focus: id, branch: undefined, person: undefined, x: undefined, y: undefined, zoom: undefined })
   }
   const [editing, setEditing] = useState<PersonView | null>(null)
   const [creating, setCreating] = useState(false)
@@ -275,7 +275,8 @@ function TreePage() {
                               size="icon-xs"
                               aria-label={t("tree.editPerson", { name: nameOf(family.byId.get(id)!) })}
                               className="rounded-full bg-card shadow-xs dark:bg-card"
-                              onClick={() => centerOn(id, { open: true })}
+                              // Opens the form only: the tree stays on whoever is in the middle.
+                              onClick={() => setEditing(family.byId.get(id)!)}
                             />
                           }
                         >
