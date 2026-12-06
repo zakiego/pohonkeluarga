@@ -96,9 +96,6 @@ export default function HomePage() {
               <Link href="/download" className="hp-btn hp-btn-ghost">
                 Download the app
               </Link>
-              <Link href="/docs" className="hp-btn hp-btn-ghost">
-                Read the docs
-              </Link>
             </div>
           </div>
           <div className="hp-window">
@@ -199,9 +196,6 @@ export default function HomePage() {
               </a>
               <Link href="/download" className="hp-btn hp-btn-ghost hp-btn-big">
                 Download the app
-              </Link>
-              <Link href="/docs/self-hosting" className="hp-btn hp-btn-ghost hp-btn-big">
-                Host it yourself
               </Link>
             </div>
           </div>
