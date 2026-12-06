@@ -223,7 +223,9 @@ func (a *app) personPanel(c *ui.Context) {
 		ui.Row(c).Gap(8).PaddingX(16).Wrap().Children(func() {
 			if s.selected != s.focus {
 				button(c, tr("tree.focus"), variantOutline, sizeSm, iconCrosshair).OnClick(func() {
-					s.focus = s.selected
+					// As the web (#24): a side picked for the last person isn't
+					// this person's choice, so open their own family first.
+					s.focus, s.branch = s.selected, ""
 					a.loadTree()
 				})
 			}
