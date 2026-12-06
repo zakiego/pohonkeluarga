@@ -216,6 +216,20 @@ func (a *app) personPanel(c *ui.Context) {
 					ui.Text(c, strings.Join(sub, " · ")).FontSize(14).TextColor(k.mutedText)
 				}
 			})
+			// The web's More menu. Copy ID is for agents: every MCP tool that
+			// works on one person takes it as person_id.
+			id := s.selected
+			button(c.Key("more"), tr("common.more"), variantGhost, sizeIcon, iconEllipsis).PopoverMenuButton(func(m *ui.Menu) {
+				if m.Item(tr("person.copyId")).Chosen() {
+					c.WriteClipboardThen(id, func(err error) {
+						if err != nil {
+							c.Toast(tr("errors.generic"))
+						} else {
+							c.Toast(tr("person.idCopied"))
+						}
+					})
+				}
+			}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
 			button(c, tr("common.close"), variantGhost, sizeIcon, iconX).OnClick(func() {
 				s.selected, s.detail = "", nil
 			})

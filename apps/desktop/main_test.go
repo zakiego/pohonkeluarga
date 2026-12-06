@@ -388,3 +388,47 @@ func TestCenterHereDropsTheSide(t *testing.T) {
 		t.Errorf("sent the old side: %v", args["branch"])
 	}
 }
+
+func TestCopyPersonID(t *testing.T) {
+	f := newFakeServer(t)
+	hasan := "Hasan"
+	f.people["t1"] = []card{{ID: "p1", X: 120, Name: &hasan, Initials: "H", Hue: 145}}
+	a := testApp(t, f)
+	a.settings.Server = f.URL
+	a.start(f.token)
+	a.openTree("t1", "Keluarga")
+	a.loadPerson("p1")
+
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("More"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Copy ID"); err != nil {
+		t.Fatalf("%v, menu %v", err, tt.Menu())
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); got != "p1" {
+		t.Errorf("clipboard %q", got)
+	}
+}
+
+// The account button opens its menu on a click, and Sign out works from it.
+func TestAccountMenuSignOut(t *testing.T) {
+	f := newFakeServer(t)
+	a := testApp(t, f)
+	a.settings.Server = f.URL
+	a.start(f.token)
+	tt := ui.NewTester(a.view, 1000, 700)
+	tt.Frame()
+	if err := tt.Click("Sign out"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Sign out"); err != nil {
+		t.Fatalf("%v, menu %v", err, tt.Menu())
+	}
+	tt.Frame()
+	if a.screen != screenSignIn || f.signOuts != 1 {
+		t.Errorf("screen %v, sign-outs %d", a.screen, f.signOuts)
+	}
+}

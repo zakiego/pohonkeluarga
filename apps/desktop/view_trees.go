@@ -40,11 +40,11 @@ func (a *app) accountMenu(c *ui.Context) {
 	if b.Hovered() {
 		b.Background(k.muted)
 	}
-	b.PopoverMenu(func(m *ui.Menu) {
+	b.PopoverMenuButton(func(m *ui.Menu) {
 		if m.Item(tr("auth.signOut")).Chosen() {
 			a.signOut()
 		}
-	})
+	}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
 	b.Children(func() {
 		ui.Icon(c, iconUser).Size(16, 16).TextColor(k.foreground)
 	})
