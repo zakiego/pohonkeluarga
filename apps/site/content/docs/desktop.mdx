@@ -53,7 +53,7 @@ The app signs in to `pohonkeluarga.zakiego.com` unless you pick another server. 
 
 ## How it works
 
-Sign-in is the OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) of the server's Better Auth:
+Sign-in is the standard OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)):
 
 1. The app asks `POST /api/auth/device/code` for a code, with the client id `pohonkeluarga-desktop`.
 2. You approve the code on `/device`, which only works while you're signed in.
@@ -61,4 +61,4 @@ Sign-in is the OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8
 
 A code expires after 10 minutes. Each approval is its own session. Signing out of the app ends it with `POST /api/auth/desktop/sign-out`.
 
-The app then reads and changes trees through the [MCP server](/docs/mcp), sending the session token as its bearer token. The server checks access and the family rules there, as it does for the web app and for agents. The canvas comes from the `get_tree_view` tool, which runs the web canvas's own layout code.
+The app then reads and changes trees through the [MCP server](/docs/mcp), sending the session token as its bearer token. The server checks access and the family rules there, as it does for the web app and for agents, and the `get_tree_view` tool lays the tree out exactly as the web draws it.
