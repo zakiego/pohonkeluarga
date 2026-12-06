@@ -83,13 +83,16 @@ export function PersonSearch({
         <Command key={session}>
           <CommandInput placeholder={t("person.search")} autoFocus />
           <CommandList className="max-h-[min(24rem,60dvh)]">
-            <CommandEmpty>{t("person.noResults")}</CommandEmpty>
+            <CommandEmpty className="empty:py-0">{t("person.noResults")}</CommandEmpty>
             <CommandGroup>
               {people.map((p) => (
                 <CommandItem
                   key={p.id}
                   value={p.id}
                   keywords={p.nicknames}
+                  // The list picks one person, so the checkmark slot goes and
+                  // the years sit at the right edge.
+                  className="[&>svg:last-child]:hidden"
                   onSelect={() => {
                     setOpen(false)
                     onPick(p.id)
