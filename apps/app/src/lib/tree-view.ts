@@ -46,3 +46,40 @@ export function parseTreeView(raw: string | null): TreeView {
 
 export const isDefaultTreeView = (view: TreeView) =>
   (Object.keys(defaultTreeView) as (keyof TreeView)[]).every((key) => view[key] === defaultTreeView[key])
+
+// The view as URL search params, so a reload or a shared link draws the tree
+// the same way. Only settings that differ from the default are written; the
+// rest come from the viewer's saved view. "all" stands for null.
+export type TreeViewSearch = {
+  above?: number | "all"
+  below?: number | "all"
+  formerPartners?: boolean
+  kinLabels?: boolean
+  years?: boolean
+}
+
+const viewKeys = Object.keys(defaultTreeView) as (keyof TreeView)[]
+
+// The view settings a URL holds, with anything unknown or broken left out.
+export function viewFromSearch(search: Record<string, unknown>): Partial<TreeView> {
+  const view: Partial<TreeView> = {}
+  for (const key of ["above", "below"] as const) {
+    const value = search[key] === "all" ? null : search[key]
+    if (isStep(value)) view[key] = value
+  }
+  for (const key of ["formerPartners", "kinLabels", "years"] as const) {
+    if (typeof search[key] === "boolean") view[key] = search[key]
+  }
+  return view
+}
+
+// Every view key, set where the view differs from the default and undefined
+// where it doesn't, so merging it into the search clears the defaults.
+export function viewToSearch(view: TreeView): TreeViewSearch {
+  const search: Record<string, unknown> = {}
+  for (const key of viewKeys) {
+    const value = view[key]
+    search[key] = value === defaultTreeView[key] ? undefined : value === null ? "all" : value
+  }
+  return search as TreeViewSearch
+}
