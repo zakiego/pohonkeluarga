@@ -478,7 +478,12 @@ export function TreeCanvas({
                   // hover (a phone), it shows on the centered card, which a tap
                   // has just picked. A drag that ends on it never follows it.
                   <span
-                    onClickCapture={(event) => event.detail !== 0 && gesture.current.moved && event.preventDefault()}
+                    onClickCapture={(event) => {
+                      if (event.detail !== 0 && gesture.current.moved) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                      }
+                    }}
                     className={cn(
                       "pointer-events-none absolute -top-2 -right-2 scale-90 opacity-0 transition-[opacity,scale] duration-150 ease-out motion-reduce:scale-100",
                       "group-hover/card:pointer-events-auto group-hover/card:scale-100 group-hover/card:opacity-100",
