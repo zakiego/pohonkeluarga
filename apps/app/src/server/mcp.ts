@@ -23,6 +23,8 @@ type Tool = {
   description: string
   input: z.ZodType
   readOnly: boolean
+  // Removes something. Only links ever: no tool deletes a person.
+  destructive?: boolean
   run: (user: SessionUser, args: never) => Promise<unknown>
 }
 
@@ -317,6 +319,42 @@ const tools: Tool[] = [
     },
   },
   {
+    name: "unlink_parent",
+    description:
+      "Remove the link between a parent and a child, e.g. a child linked to the wrong father. Both people stay in the tree. Answers not_found when the two aren't linked. Needs editor access.",
+    input: z.object({ tree_id: id, parent_id: id, child_id: id }),
+    readOnly: false,
+    destructive: true,
+    run: async (user, args: { tree_id: string; parent_id: string; child_id: string }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const link = await people.findParentLink(access, args.tree_id, args.parent_id, args.child_id)
+      await people.removeParentLink(access, args.tree_id, link.id)
+      return { ok: true }
+    },
+  },
+  {
+    name: "move_child",
+    description:
+      "Move a child from one parent to another in one step, for a child linked to the wrong parent. The new link gets the same checks as link_parent, and a refused move changes nothing. kind defaults to the old link's. Needs editor access.",
+    input: z.object({
+      tree_id: id,
+      child_id: id,
+      from_parent_id: id,
+      to_parent_id: id,
+      kind: z.enum(["biological", "adopted", "step"]).optional(),
+    }),
+    readOnly: false,
+    destructive: true,
+    run: async (
+      user,
+      args: { tree_id: string; child_id: string; from_parent_id: string; to_parent_id: string; kind?: "biological" | "adopted" | "step" },
+    ) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const moved = await people.moveChild(access, args.tree_id, args.child_id, args.from_parent_id, args.to_parent_id, args.kind)
+      return { ok: true, kind: moved.kind }
+    },
+  },
+  {
     name: "link_partners",
     description:
       "Record that two people are or were partners (married). A parent, grandparent, child or sibling can't be a partner; cousins can. Needs editor access.",
@@ -336,6 +374,20 @@ const tools: Tool[] = [
       const access = await treeAccessFor(user, args.tree_id, "editor")
       const fields = people.partnershipFields.parse({ startDate: args.start_date, endDate: args.end_date, endReason: args.end_reason })
       await people.addPartnership(access, args.tree_id, args.person_id, args.partner_id, fields)
+      return { ok: true }
+    },
+  },
+  {
+    name: "unlink_partners",
+    description:
+      "Remove a partnership (marriage) recorded by mistake. Pass the two people in either order. Both people stay in the tree. To record a divorce, use update_partnership instead. Answers not_found when they aren't partners. Needs editor access.",
+    input: z.object({ tree_id: id, person_id: id, partner_id: id }),
+    readOnly: false,
+    destructive: true,
+    run: async (user, args: { tree_id: string; person_id: string; partner_id: string }) => {
+      const access = await treeAccessFor(user, args.tree_id, "editor")
+      const found = await people.findPartnership(access, args.tree_id, args.person_id, args.partner_id)
+      await people.removePartnership(access, args.tree_id, found.id)
       return { ok: true }
     },
   },
@@ -403,7 +455,7 @@ export async function handleMcpMessage(user: SessionUser, message: JsonRpcReques
           name: t.name,
           description: t.description,
           inputSchema: z.toJSONSchema(t.input, { io: "input" }),
-          annotations: { readOnlyHint: t.readOnly, destructiveHint: false },
+          annotations: { readOnlyHint: t.readOnly, destructiveHint: t.destructive ?? false },
         })),
       })
     case "tools/call": {

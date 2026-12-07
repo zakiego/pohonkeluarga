@@ -135,12 +135,17 @@ export async function requirePerson(access: TreeAccess, treeId: string, personId
   return found
 }
 
-async function loadIndex(access: TreeAccess, treeId: string) {
+// The tree's links, leaving out one parent link when given, to judge a
+// change as if that link were already gone.
+async function loadIndex(access: TreeAccess, treeId: string, withoutLinkId?: string) {
   const [links, partnerships] = await Promise.all([
     access.db.query.parentChild.findMany({ where: eq(parentChild.treeId, treeId) }),
     access.db.query.partnership.findMany({ where: eq(partnership.treeId, treeId) }),
   ])
-  return indexFamily(links, partnerships)
+  return indexFamily(
+    links.filter((l) => l.id !== withoutLinkId),
+    partnerships,
+  )
 }
 
 function cleanDeath(fields: PersonFields): PersonFields {
@@ -321,6 +326,37 @@ export async function findParentLink(access: TreeAccess, treeId: string, parentI
 // unlink_parent tool both end here.
 export async function removeParentLink(access: TreeAccess, treeId: string, linkId: string) {
   await access.db.delete(parentChild).where(and(eq(parentChild.id, linkId), eq(parentChild.treeId, treeId)))
+}
+
+// Moves a child from one parent to another in one write, for a child linked
+// to the wrong parent. The new link gets the same checks as addParentLink,
+// judged as if the old link were already gone, so a refused move changes
+// nothing. The kind defaults to the old link's.
+export async function moveChild(
+  access: TreeAccess,
+  treeId: string,
+  childId: string,
+  fromParentId: string,
+  toParentId: string,
+  kind?: z.output<typeof parentKind>,
+) {
+  const old = await findParentLink(access, treeId, fromParentId, childId)
+  if (fromParentId === toParentId) throw new AppError("invalid", "exists")
+  const parent = await requirePerson(access, treeId, toParentId)
+  const child = await requirePerson(access, treeId, childId)
+  const index = await loadIndex(access, treeId, old.id)
+  const link = { id: newId(), parentId: toParentId, childId, kind: kind ?? old.kind }
+  const problem =
+    parentLinkProblem(index, toParentId, childId, link.kind) ??
+    (link.kind === "biological" ? birthOrderProblem(parent.birthDate, child.birthDate) : null) ??
+    linkPartnerProblem(index, link)
+  if (problem) throw new AppError("invalid", problem)
+  const { db } = access
+  await runBatch(db, [
+    db.delete(parentChild).where(eq(parentChild.id, old.id)),
+    db.insert(parentChild).values({ ...link, treeId }),
+  ])
+  return { kind: link.kind }
 }
 
 // Changes how a parent is linked: biological, adopted or step. Turning a link

@@ -38,8 +38,11 @@ Use your own host in place of `pohonkeluarga.zakiego.com` when you self-host.
 | `set_children_order` | Put all of a person's `child_ids` in order, eldest first. Each child gets `birth_order` 1, 2, 3 and so on |
 | `link_parent` | Record a parent and child (biological, adopted or step) |
 | `update_parent_link` | Change how a parent is linked, like marking a child adopted |
+| `unlink_parent` | Remove a parent link made by mistake. Both people stay |
+| `move_child` | Move a child from a wrong parent to the right one in one step, with the same checks as `link_parent` |
 | `link_partners` | Record a marriage, with optional start and end |
 | `update_partnership` | Change a marriage that's already linked, like marking it divorced or widowed |
+| `unlink_partners` | Remove a marriage recorded by mistake, the two people in either order. Both people stay |
 
 ### The desktop app's token
 
@@ -91,13 +94,26 @@ When only a nickname is known, leave `name` out and pass `nicknames`. The app sh
 
 `end_reason` is `divorced`, `widowed` or `null`. Call `get_person` first to see each partner's current `start_date`, `end_date` and `end_reason`.
 
+### Fixing a wrong link
+
+No tool deletes a person. `unlink_parent`, `unlink_partners` and `move_child` remove links only, and they're marked destructive so your agent asks before each one. Each answers `not_found` when the two people aren't linked that way.
+
+When a child is linked to the wrong parent, `link_parent` with the right one often answers `too_many_parents`. Use `move_child` instead. It removes the old link and adds the new one in one write, and a refused move changes nothing, so the child never ends up with a parent missing. `kind` defaults to the old link's.
+
+```json
+{ "tree_id": "<tree>", "child_id": "<child>", "from_parent_id": "<wrong father>", "to_parent_id": "<right father>" }
+```
+
+`unlink_partners` is for a marriage that was never real. To record a divorce, use `update_partnership`.
+
 ### Rules
 
 Writes follow the same rules as the app, and a refused one answers `invalid:` with a reason:
 
 | Reason | When |
 | --- | --- |
-| `too_many_parents` | A third biological parent |
+| `too_many_parents` | A third biological parent. To swap a wrong parent, use `move_child` |
+| `exists` | The link is already there, or `move_child` names a `to_parent_id` the child already has |
 | `cycle` | Someone would become their own ancestor |
 | `parent_younger` | A biological parent born on or after the child's birth date |
 | `partner_ancestor` | A parent, grandparent or child as a partner, or a parent link that would make one spouse the other's ancestor |
