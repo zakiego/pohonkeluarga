@@ -282,3 +282,118 @@ describe("get_tree_view", () => {
     expect(res.isError).toBe(true)
   })
 })
+
+describe("unlinking", () => {
+  async function parentsOf(child: string) {
+    const rows = await client.execute({ sql: "select parent_id, kind from parent_child where child_id = ? order by parent_id", args: [child] })
+    return rows.rows.map((r) => [r.parent_id, r.kind])
+  }
+
+  async function partnershipCount() {
+    const row = await client.execute("select count(*) as n from partnership")
+    return row.rows[0]?.n
+  }
+
+  async function personCount() {
+    const row = await client.execute("select count(*) as n from person")
+    return row.rows[0]?.n
+  }
+
+  beforeEach(async () => {
+    await client.batch([
+      "insert into person (id, tree_id, name) values ('d', 't1', 'Darman')",
+      "insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('p1', 't1', 'a', 'c', 'biological')",
+    ])
+  })
+
+  it("marks only the unlink tools as destructive in tools/list", async () => {
+    const answer = (await handleMcpMessage(editor, { jsonrpc: "2.0", id: 1, method: "tools/list" })) as {
+      result: { tools: { name: string; annotations: { destructiveHint: boolean } }[] }
+    }
+    const destructive = answer.result.tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name)
+    expect(destructive.sort()).toEqual(["move_child", "unlink_parent", "unlink_partners"])
+  })
+
+  it("unlink_parent removes the link and keeps both people", async () => {
+    const res = await call(editor, "unlink_parent", { tree_id: "t1", parent_id: "a", child_id: "c" })
+    expect(res.isError).toBeUndefined()
+    expect(await parentsOf("c")).toEqual([])
+    expect(await personCount()).toBe(4)
+  })
+
+  it("unlink_parent answers not_found for a pair that isn't linked", async () => {
+    const res = await call(editor, "unlink_parent", { tree_id: "t1", parent_id: "c", child_id: "a" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "not_found" }] })
+    expect(await parentsOf("c")).toEqual([["a", "biological"]])
+  })
+
+  it("unlink_parent needs editor access", async () => {
+    const res = await call(viewer, "unlink_parent", { tree_id: "t1", parent_id: "a", child_id: "c" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "forbidden" }] })
+    expect(await parentsOf("c")).toEqual([["a", "biological"]])
+  })
+
+  it("unlink_partners removes the partnership with the two in either order", async () => {
+    const res = await call(editor, "unlink_partners", { tree_id: "t1", person_id: "b", partner_id: "a" })
+    expect(res.isError).toBeUndefined()
+    expect(await partnershipCount()).toBe(0)
+    expect(await personCount()).toBe(4)
+  })
+
+  it("unlink_partners answers not_found when they aren't partners", async () => {
+    const res = await call(editor, "unlink_partners", { tree_id: "t1", person_id: "a", partner_id: "c" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "not_found" }] })
+    expect(await partnershipCount()).toBe(1)
+  })
+
+  it("unlink_partners needs editor access", async () => {
+    const res = await call(viewer, "unlink_partners", { tree_id: "t1", person_id: "a", partner_id: "b" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "forbidden" }] })
+    expect(await partnershipCount()).toBe(1)
+  })
+
+  it("move_child swaps the wrong father for the right one, keeping the link kind", async () => {
+    await client.execute("update parent_child set kind = 'adopted' where id = 'p1'")
+    const res = await call(editor, "move_child", { tree_id: "t1", child_id: "c", from_parent_id: "a", to_parent_id: "d" })
+    expect(res).toMatchObject({ structuredContent: { ok: true, kind: "adopted" } })
+    expect(await parentsOf("c")).toEqual([["d", "adopted"]])
+  })
+
+  it("move_child works when the child already has two biological parents", async () => {
+    await client.execute("insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('p2', 't1', 'b', 'c', 'biological')")
+    const linked = await call(editor, "link_parent", { tree_id: "t1", parent_id: "d", child_id: "c" })
+    expect(linked).toMatchObject({ isError: true, content: [{ text: "invalid: too_many_parents" }] })
+    const res = await call(editor, "move_child", { tree_id: "t1", child_id: "c", from_parent_id: "a", to_parent_id: "d" })
+    expect(res.isError).toBeUndefined()
+    expect(await parentsOf("c")).toEqual([
+      ["b", "biological"],
+      ["d", "biological"],
+    ])
+  })
+
+  it("move_child changes nothing when the new link is invalid", async () => {
+    await client.execute("update person set birth_date = '1990' where id = 'c'")
+    await client.execute("update person set birth_date = '1995' where id = 'd'")
+    const res = await call(editor, "move_child", { tree_id: "t1", child_id: "c", from_parent_id: "a", to_parent_id: "d" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: parent_younger" }] })
+    expect(await parentsOf("c")).toEqual([["a", "biological"]])
+  })
+
+  it("move_child refuses a cycle and leaves the old link", async () => {
+    await client.execute("insert into parent_child (id, tree_id, parent_id, child_id, kind) values ('p3', 't1', 'c', 'd', 'biological')")
+    const res = await call(editor, "move_child", { tree_id: "t1", child_id: "c", from_parent_id: "a", to_parent_id: "d" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "invalid: cycle" }] })
+    expect(await parentsOf("c")).toEqual([["a", "biological"]])
+  })
+
+  it("move_child answers not_found when the child isn't linked to from_parent_id", async () => {
+    const res = await call(editor, "move_child", { tree_id: "t1", child_id: "c", from_parent_id: "b", to_parent_id: "d" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "not_found" }] })
+  })
+
+  it("move_child needs editor access", async () => {
+    const res = await call(viewer, "move_child", { tree_id: "t1", child_id: "c", from_parent_id: "a", to_parent_id: "d" })
+    expect(res).toMatchObject({ isError: true, content: [{ text: "forbidden" }] })
+    expect(await parentsOf("c")).toEqual([["a", "biological"]])
+  })
+})

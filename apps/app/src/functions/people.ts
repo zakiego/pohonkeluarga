@@ -1,8 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
-import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import { requireTreeRole } from "@/server/access"
-import { parentChild, partnership } from "@/server/db/schema"
 import { maxUnknown } from "@/lib/person"
 import * as people from "@/server/people"
 
@@ -63,10 +61,9 @@ export const updateParentLink = createServerFn({ method: "POST" })
 
 export const removeParentLink = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), linkId: z.string() }))
-  .handler(async ({ data }) => {
-    const { db } = await requireTreeRole(data.treeId, "editor")
-    await db.delete(parentChild).where(and(eq(parentChild.id, data.linkId), eq(parentChild.treeId, data.treeId)))
-  })
+  .handler(async ({ data }) =>
+    people.removeParentLink(await requireTreeRole(data.treeId, "editor"), data.treeId, data.linkId),
+  )
 
 export const addPartnership = createServerFn({ method: "POST" })
   .validator(
@@ -86,9 +83,6 @@ export const updatePartnership = createServerFn({ method: "POST" })
 
 export const removePartnership = createServerFn({ method: "POST" })
   .validator(z.object({ treeId: z.string(), partnershipId: z.string() }))
-  .handler(async ({ data }) => {
-    const { db } = await requireTreeRole(data.treeId, "editor")
-    await db
-      .delete(partnership)
-      .where(and(eq(partnership.id, data.partnershipId), eq(partnership.treeId, data.treeId)))
-  })
+  .handler(async ({ data }) =>
+    people.removePartnership(await requireTreeRole(data.treeId, "editor"), data.treeId, data.partnershipId),
+  )
