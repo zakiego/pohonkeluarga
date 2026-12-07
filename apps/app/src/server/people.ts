@@ -317,6 +317,12 @@ export async function findParentLink(access: TreeAccess, treeId: string, parentI
   return found
 }
 
+// Removes one parent link and never a person. The app's link menu and the
+// unlink_parent tool both end here.
+export async function removeParentLink(access: TreeAccess, treeId: string, linkId: string) {
+  await access.db.delete(parentChild).where(and(eq(parentChild.id, linkId), eq(parentChild.treeId, treeId)))
+}
+
 // Changes how a parent is linked: biological, adopted or step. Turning a link
 // biological runs the same checks as adding one.
 export async function updateParentLink(
@@ -373,6 +379,12 @@ export async function findPartnership(access: TreeAccess, treeId: string, person
   })
   if (!found) throw new AppError("not_found")
   return found
+}
+
+// Removes a partnership and never a person. The app's link menu and the
+// unlink_partners tool both end here.
+export async function removePartnership(access: TreeAccess, treeId: string, partnershipId: string) {
+  await access.db.delete(partnership).where(and(eq(partnership.id, partnershipId), eq(partnership.treeId, treeId)))
 }
 
 // Replaces a partnership's dates and end reason. The app's link editor and
