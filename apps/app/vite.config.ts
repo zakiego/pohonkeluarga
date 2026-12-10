@@ -20,6 +20,9 @@ export default defineConfig({
   plugins: [
     nitro({
       preset: workers ? "cloudflare-module" : undefined,
+      // Named exports of this file become exports of the Worker, so Cloudflare
+      // can find the PasswordHasher Durable Object class.
+      serverEntry: workers ? "./src/server/password-hasher.ts" : undefined,
       publicAssets: siteDir ? [{ dir: resolve(siteDir), baseURL: "/", maxAge: 3600 }] : [],
     }),
     tailwindcss(),

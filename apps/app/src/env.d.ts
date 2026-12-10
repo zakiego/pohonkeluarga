@@ -3,7 +3,11 @@ interface ImportMetaEnv {
   readonly WORKERS: boolean
 }
 
-// The bindings of a Cloudflare Worker, imported only by src/server/db/workers.ts.
+// The parts of the Workers runtime the Workers build uses
+// (src/server/db/workers.ts, src/server/password-*.ts).
 declare module "cloudflare:workers" {
   export const env: unknown
+  export abstract class DurableObject {
+    constructor(ctx: unknown, env: unknown)
+  }
 }

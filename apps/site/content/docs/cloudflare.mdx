@@ -10,13 +10,9 @@ Pick where the data goes:
 - D1, Cloudflare's own SQLite database. Everything stays in one account.
 - Turso, or any other libSQL server. Pick this if you want the data outside Cloudflare, or plan to move it to Docker later.
 
-<Callout title="CPU time">
-Sign-up and sign-in hash the password, which takes more CPU than most requests. The Workers Free plan allows 10 ms of CPU per request and the Paid plan allows 30 seconds. Pohon Keluarga hasn't been tested on the Free plan yet, so if sign-in fails there, move to Paid.
-</Callout>
-
 ## What you need
 
-- A Cloudflare account
+- A Cloudflare account. The free Workers plan is enough.
 - Node.js and pnpm
 - A copy of the repo
 
@@ -136,3 +132,4 @@ For Turso, use Turso's own backups.
 - There's no local database file. The data is in D1 or on the libSQL server.
 - Secrets go in with `wrangler secret put`, so the `_FILE` settings from [Configuration](/docs/configuration) don't apply.
 - `SIGNUP` and `PUBLIC_URL` live in `wrangler.jsonc`. Every other setting works the same.
+- Passwords are checked in a Durable Object called `PasswordHasher`, which `wrangler.jsonc` sets up. A password check takes 65 to 240 ms of CPU, measured on Workers Free in December 2026. A normal Free request gets 10 ms, but a Durable Object request gets 30 seconds. Keep that block, or sign-in may start failing once Cloudflare enforces the limit.
