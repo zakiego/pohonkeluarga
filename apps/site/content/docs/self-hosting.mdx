@@ -23,6 +23,10 @@ With no `DATABASE_URL`, data goes to a SQLite file in the `data` volume. Back it
 
 To keep data outside the container, point `DATABASE_URL` at any libSQL server, such as a self-hosted [Lumbung](https://lumbung.zakiego.com), and set `DATABASE_AUTH_TOKEN`. See [Configuration](/docs/configuration).
 
+## Without a server
+
+To skip Docker and run on Cloudflare Workers, with the data in D1 or Turso, see [Cloudflare](/docs/cloudflare).
+
 ## Sign-ups
 
 Anyone who reaches the app can create an account by default. Set `SIGNUP=invite` to allow only emails that have a pending tree invite.

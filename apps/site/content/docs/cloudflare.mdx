@@ -1,0 +1,138 @@
+---
+title: Cloudflare
+description: Run Pohon Keluarga on Cloudflare Workers, with the data in D1 or Turso.
+---
+
+Pohon Keluarga can run as a Cloudflare Worker instead of a Docker container. You don't need a server: the app, this site and the database all live in your Cloudflare account.
+
+Pick where the data goes:
+
+- D1, Cloudflare's own SQLite database. Everything stays in one account.
+- Turso, or any other libSQL server. Pick this if you want the data outside Cloudflare, or plan to move it to Docker later.
+
+<Callout title="CPU time">
+Sign-up and sign-in hash the password, which takes more CPU than most requests. The Workers Free plan allows 10 ms of CPU per request and the Paid plan allows 30 seconds. Pohon Keluarga hasn't been tested on the Free plan yet, so if sign-in fails there, move to Paid.
+</Callout>
+
+## What you need
+
+- A Cloudflare account
+- Node.js and pnpm
+- A copy of the repo
+
+```bash
+git clone https://github.com/zakiego/pohonkeluarga.git
+cd pohonkeluarga
+pnpm install
+pnpm dlx wrangler login
+```
+
+## Set it up
+
+<Steps>
+<Step>
+
+### Copy the settings file
+
+```bash
+cd apps/app
+cp wrangler.example.jsonc wrangler.jsonc
+```
+
+Run every command from here on in `apps/app`. Leave `PUBLIC_URL` as it is for now: you'll know the real address after the first deploy.
+
+</Step>
+<Step>
+
+### Make the database
+
+For D1:
+
+```bash
+pnpm dlx wrangler d1 create pohonkeluarga
+```
+
+Paste the `database_id` it prints into the `d1_databases` block of `wrangler.jsonc`. If wrangler offers to add the binding for you, say no, since the block is already there and has to be named `DB`.
+
+For Turso, create a database in Turso, then delete the `d1_databases` block from `wrangler.jsonc`. You'll add its URL and token as secrets after the first deploy.
+
+</Step>
+<Step>
+
+### Build and deploy
+
+```bash
+TARGET=cloudflare bash ../../scripts/build.sh
+pnpm dlx wrangler deploy
+```
+
+The build reads `wrangler.jsonc`, so build again whenever you change it. The deploy prints the Worker's address, something like `https://pohonkeluarga.your-subdomain.workers.dev`.
+
+</Step>
+<Step>
+
+### Add the secrets
+
+```bash
+openssl rand -hex 32
+pnpm dlx wrangler secret put AUTH_SECRET
+```
+
+Paste the random string when it asks. For Turso, add the database too:
+
+```bash
+pnpm dlx wrangler secret put DATABASE_URL
+pnpm dlx wrangler secret put DATABASE_AUTH_TOKEN
+```
+
+`DATABASE_URL` is the `libsql://` address Turso shows for the database.
+
+</Step>
+<Step>
+
+### Set the address
+
+Put the address from the deploy into `PUBLIC_URL` in `wrangler.jsonc`, then build and deploy again. Sign-in cookies and invite links use it, so sign-in fails until it matches the address people open.
+
+```bash
+TARGET=cloudflare bash ../../scripts/build.sh
+pnpm dlx wrangler deploy
+curl -s https://pohonkeluarga.your-subdomain.workers.dev/api/health
+```
+
+The health check answers `{"ok":true}` once the database responds. The first request also sets up the tables.
+
+</Step>
+</Steps>
+
+## Your own domain
+
+Add the domain in the Cloudflare dashboard under your Worker's **Settings**, in **Domains & Routes**. Then set `PUBLIC_URL` to it and build and deploy again.
+
+## Upgrades
+
+```bash
+git pull
+pnpm install
+cd apps/app
+TARGET=cloudflare bash ../../scripts/build.sh
+pnpm dlx wrangler deploy
+```
+
+New migrations run on the first request after the deploy.
+
+## Backups
+
+For D1, export the whole database to a SQL file:
+
+```bash
+pnpm dlx wrangler d1 export pohonkeluarga --remote --output backup.sql
+```
+
+For Turso, use Turso's own backups.
+
+## How it differs from Docker
+
+- There's no local database file. The data is in D1 or on the libSQL server.
+- Secrets go in with `wrangler secret put`, so the `_FILE` settings from [Configuration](/docs/configuration) don't apply.
+- `SIGNUP` and `PUBLIC_URL` live in `wrangler.jsonc`. Every other setting works the same.

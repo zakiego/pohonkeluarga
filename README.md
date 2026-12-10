@@ -53,6 +53,8 @@ Any of them can be read from a file with a `_FILE` suffix, for Docker secrets. `
 
 `compose.yaml` publishes the container on `127.0.0.1:4817` with a healthcheck on `/api/health` and a `data` volume. Put a reverse proxy or a tunnel in front for HTTPS. An upgrade is `git pull` and `docker compose up -d --build`. See [Self-hosting](https://pohonkeluarga.zakiego.com/docs/self-hosting).
 
+It also runs on Cloudflare Workers, with the data in D1 or Turso. See [Cloudflare](https://pohonkeluarga.zakiego.com/docs/cloudflare).
+
 ## Development
 
 You need Node 24 and pnpm (the version in `package.json`).
