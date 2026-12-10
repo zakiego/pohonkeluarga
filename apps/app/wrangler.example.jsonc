@@ -1,0 +1,28 @@
+// The Cloudflare Workers settings. Copy this file to wrangler.jsonc, fill it in,
+// then build with TARGET=cloudflare. The build merges it into
+// .output/server/wrangler.json, which `wrangler deploy` uses.
+// The Cloudflare page in the docs walks through it.
+{
+  "name": "pohonkeluarga",
+  "vars": {
+    // The address people open, for example your workers.dev URL or your own domain.
+    "PUBLIC_URL": "https://pohonkeluarga.example.workers.dev",
+    // "open" lets anyone sign up. "invite" only lets in emails with a pending invite.
+    "SIGNUP": "open"
+  },
+  // Passwords are hashed in this Durable Object, because a hash takes more CPU
+  // than a Workers Free request allows. Keep both blocks as they are.
+  "durable_objects": {
+    "bindings": [{ "name": "PASSWORD_HASHER", "class_name": "PasswordHasher" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PasswordHasher"] }],
+  // D1: keep this block. Turso or another libSQL server: delete it, and set
+  // DATABASE_URL and DATABASE_AUTH_TOKEN as secrets instead.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pohonkeluarga",
+      "database_id": "paste the id from `wrangler d1 create pohonkeluarga`"
+    }
+  ]
+}

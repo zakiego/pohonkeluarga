@@ -8,7 +8,15 @@ import { getDb, type Db } from "./db/client"
 import { desktopDeviceAuthorization, desktopSignOut } from "./desktop-auth"
 import * as schema from "./db/schema"
 
-function createAuth(db: Db) {
+type PasswordHooks = Awaited<ReturnType<typeof passwordHooks>>
+
+// The Workers build hashes passwords in a Durable Object (password-workers.ts).
+// Everywhere else Better Auth hashes them itself.
+async function passwordHooks() {
+  return import.meta.env.WORKERS ? (await import("./password-workers")).passwordHooks() : undefined
+}
+
+function createAuth(db: Db, password: PasswordHooks) {
   return betterAuth({
     baseURL: config.publicUrl(),
     secret: config.authSecret(),
@@ -17,6 +25,7 @@ function createAuth(db: Db) {
       enabled: true,
       minPasswordLength: 8,
       autoSignIn: true,
+      password,
     },
     session: {
       expiresIn: 60 * 60 * 24 * 30,
@@ -48,7 +57,7 @@ export type Auth = ReturnType<typeof createAuth>
 let auth: Promise<Auth> | undefined
 
 export function getAuth(): Promise<Auth> {
-  auth ??= getDb().then(createAuth)
+  auth ??= Promise.all([getDb(), passwordHooks()]).then(([db, password]) => createAuth(db, password))
   auth.catch(() => {
     auth = undefined
   })

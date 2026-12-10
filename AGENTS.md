@@ -18,13 +18,17 @@ scripts/     the combined build (build.sh), worktree setup and cleanup, the styl
 
 ## Rules
 
-### One database driver: libSQL
+### Two builds, SQLite in both
 
-The app talks to SQLite through `@libsql/client` and `drizzle-orm/libsql`. `DATABASE_URL` is a local file in development (`file:./data/pohonkeluarga.db`) and a libSQL URL in production. Don't add a second driver.
+The default build is the Node server in the Docker image. It talks to SQLite through `@libsql/client` and `drizzle-orm/libsql` (`src/server/db/node.ts`). `DATABASE_URL` is a local file in development (`file:./data/pohonkeluarga.db`) and a file or libSQL URL in production.
+
+`TARGET=cloudflare bash scripts/build.sh` builds a Cloudflare Worker for people who self-host there (`apps/site/content/docs/cloudflare.mdx`). It uses a D1 database bound as `DB`, or else a libSQL server at `DATABASE_URL` (`src/server/db/workers.ts`). The maintainer's own instance stays on Docker.
+
+Every query goes through the shared `Db` type from `src/server/db/client.ts`, so both drivers run the same code. Write with `runBatch`, never an interactive transaction, because D1 has none. Don't add a third driver.
 
 ### Migrations run on start
 
-`apps/app/src/server/db/client.ts` applies the migrations in `apps/app/drizzle` the first time the database is used. Migrations are generated, never hand-written:
+`apps/app/src/server/db/client.ts` applies the migrations in `apps/app/drizzle` the first time the database is used. The Node build reads the folder from disk. The Worker build bundles it (`src/server/db/migrations.ts`) with the same bookkeeping, and `migrations.test.ts` checks the two agree. Migrations are generated, never hand-written:
 
 ```bash
 cd apps/app

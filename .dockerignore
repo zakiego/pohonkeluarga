@@ -11,6 +11,7 @@
 **/.vite
 **/.source
 **/.build-public
+**/.wrangler
 **/dist
 **/coverage
 **/*.log
