@@ -79,7 +79,7 @@ The desktop app versions on its own: `apps/desktop/mygo.json`, `apps/desktop/CHA
 In this repo:
 
 - App copy is Indonesian by default with an English translation. Indonesian is allowed in `apps/app/src/i18n/messages/id.ts` and in the landing and docs only where they quote the app. Everything else is English.
-- The landing page is bright and has its own look (`apps/site/components/landing/home.css`), not the shared dark landing frame in `docs/style/ui.md`. The maintainer's call on 2026-12-05. The docs, the footer credit and the Experimental tag still follow the shared rules.
+- The landing page is bright and has its own look (`apps/site/components/landing/home.css`), not the shared dark landing frame in `docs/style/ui.md`. The maintainer's call on 2026-12-05. The docs and the footer credit still follow the shared rules.
 - The app's UI is built from shadcn components on the ui-sdk base (`apps/app/components.json`). Add a missing one with the shadcn CLI before writing custom markup.
 
 ## Skills
