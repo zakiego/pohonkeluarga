@@ -19,7 +19,6 @@ A self-hosted family tree your whole family keeps together. Add people, link par
 - Private trees with viewer, editor and owner roles, and one-time invite links.
 - An MCP server with personal tokens, so agents can look people up and add relatives.
 - Email and password sign-in, with open or invite-only sign-up.
-- A desktop app for macOS, Windows and Linux that signs in when you approve it in your browser ([docs](https://pohonkeluarga.zakiego.com/docs/desktop)).
 
 ## How it works
 
