@@ -86,7 +86,6 @@ export default function HomePage() {
       <section className="hp-hero">
         <div className="hp-wrap">
           <div className="hp-intro">
-            <p className="hp-tag">Experimental</p>
             <h1 className="hp-h1">A family tree your whole family keeps together</h1>
             <p className="hp-lede">Every card knows what to call each relative, from Kakek to Sepupu</p>
             <div className="hp-cta-row">

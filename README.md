@@ -4,9 +4,6 @@ A self-hosted family tree your whole family keeps together. Add people, link par
 
 [Website](https://pohonkeluarga.zakiego.com) · [Docs](https://pohonkeluarga.zakiego.com/docs) · [Changelog](https://pohonkeluarga.zakiego.com/docs/changelog)
 
-> [!NOTE]
-> Pohon Keluarga is experimental and still early. Things may change between releases, so keep a backup of your database.
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/docs/screenshots/tree-dark.webp">
   <img src="apps/site/public/docs/screenshots/tree-light.webp" alt="A family tree on the canvas: three generations joined by smooth green lines, each card with a kinship label" width="1280" height="820">
