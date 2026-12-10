@@ -4,6 +4,9 @@
 # its own routes (/app, /api, /login).
 #
 #   bash scripts/build.sh      then: node apps/app/.output/server/index.mjs
+#
+# TARGET=cloudflare builds a Cloudflare Worker instead. Then run
+# `wrangler deploy` in apps/app. See apps/site/content/docs/cloudflare.mdx.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 

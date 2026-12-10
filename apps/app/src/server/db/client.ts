@@ -1,36 +1,22 @@
-import { mkdirSync } from "node:fs"
-import { dirname } from "node:path"
-import { createClient } from "@libsql/client"
 import type { BatchItem } from "drizzle-orm/batch"
-import { drizzle } from "drizzle-orm/libsql"
-import { migrate } from "drizzle-orm/libsql/migrator"
-import { config } from "../config"
-import * as schema from "./schema"
+import type { LibSQLDatabase } from "drizzle-orm/libsql"
+import type * as schema from "./schema"
 
-function connect() {
-  const url = config.databaseUrl()
-  if (url.startsWith("file:")) {
-    mkdirSync(dirname(url.slice("file:".length)), { recursive: true })
-  }
-  const client = createClient({ url, authToken: config.databaseAuthToken() })
-  return drizzle(client, { schema })
-}
-
-export type Db = ReturnType<typeof connect>
+export type Db = LibSQLDatabase<typeof schema>
 
 let ready: Promise<Db> | undefined
 
 // The first caller connects and applies pending migrations; everyone else
 // waits on the same promise. A failed start is retried on the next call.
+// WORKERS is set only by the Cloudflare build (vite.config.ts), so each build
+// bundles just one of the two drivers.
 export function getDb(): Promise<Db> {
-  ready ??= (async () => {
-    const db = connect()
-    await migrate(db, { migrationsFolder: config.migrationsDir() })
-    return db
-  })().catch((error: unknown) => {
-    ready = undefined
-    throw error
-  })
+  ready ??= (import.meta.env.WORKERS ? import("./workers") : import("./node"))
+    .then((driver) => driver.open())
+    .catch((error: unknown) => {
+      ready = undefined
+      throw error
+    })
   return ready
 }
 
