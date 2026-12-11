@@ -7,7 +7,7 @@
   "compatibility_date": "2026-12-11",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    "PUBLIC_URL": "https://pohonkeluarga.zakiego.workers.dev",
+    "PUBLIC_URL": "https://pohonkeluarga.zakiego.com",
     "SIGNUP": "open"
   },
   // Serve /docs/mcp from docs/mcp/index.html without a redirect, the way the
