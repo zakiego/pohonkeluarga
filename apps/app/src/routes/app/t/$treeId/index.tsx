@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router"
-import { PencilIcon, PlusIcon, UsersIcon } from "lucide-react"
+import { CloudOffIcon, PencilIcon, PlusIcon, RotateCwIcon, UsersIcon } from "lucide-react"
 import { AppHeader } from "@/components/app-header"
 import { FormSheet } from "@/components/form-sheet"
 import { usePersonName } from "@/components/person-name"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -36,11 +37,16 @@ import { setRootPerson } from "@/functions/trees"
 import { DevDataToggle, useDevFixture } from "@/components/dev-data-toggle"
 import { useT } from "@/i18n/context"
 import { errorKey } from "@/lib/error-message"
+import { loadOrKeep, remember } from "@/lib/last-good"
 import type { PersonView } from "@/lib/person"
 
 export const Route = createFileRoute("/app/t/$treeId/")({
   validateSearch: validateTreeSearch,
-  loader: ({ params }) => getTreeData({ data: { treeId: params.treeId } }),
+  // A reload that can't reach the server keeps the tree on screen, marked stale.
+  loader: async ({ params }) => {
+    const { value, stale } = await loadOrKeep(`tree:${params.treeId}`, () => getTreeData({ data: { treeId: params.treeId } }))
+    return { ...value, stale }
+  },
   head: ({ loaderData }) => ({ meta: [{ title: loaderData ? `${loaderData.tree.name} · Pohon Keluarga` : "Pohon Keluarga" }] }),
   component: TreePage,
 })
@@ -58,6 +64,9 @@ function TreePage() {
     }
   })
   const { treeId } = Route.useParams()
+  useEffect(() => {
+    if (!loaded.stale) remember(`tree:${treeId}`, loaded)
+  }, [treeId, loaded])
   const { t } = useT()
   const nameOf = usePersonName()
   const router = useRouter()
@@ -176,6 +185,7 @@ function TreePage() {
       />
       <main className="relative flex min-h-0 flex-1 flex-col">
         <DevDataToggle />
+        {loaded.stale && <StaleNotice />}
         <div className="relative min-h-[calc(100dvh-3.5rem)] flex-1">
           {focusId ? (
             <TreeCanvas
@@ -377,5 +387,33 @@ function TreePage() {
         />
       </main>
     </>
+  )
+}
+
+// Shown over the canvas while the tree on screen is the last one that loaded.
+function StaleNotice() {
+  const { t } = useT()
+  const router = useRouter()
+  const [retrying, setRetrying] = useState(false)
+  return (
+    <Alert className="absolute inset-x-4 top-14 z-20 sm:top-3 mx-auto w-auto max-w-md shadow-sm">
+      <CloudOffIcon />
+      <AlertTitle>{t("page.staleTitle")}</AlertTitle>
+      <AlertDescription>{t("page.staleBody")}</AlertDescription>
+      <div className="col-start-2 mt-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={retrying}
+          onClick={async () => {
+            setRetrying(true)
+            await router.invalidate().finally(() => setRetrying(false))
+          }}
+        >
+          <RotateCwIcon data-icon="inline-start" />
+          {t("page.retry")}
+        </Button>
+      </div>
+    </Alert>
   )
 }
