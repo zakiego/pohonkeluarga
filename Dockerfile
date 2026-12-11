@@ -8,7 +8,9 @@
 #   2. final  node alpine with only .output and the migrations, user node
 
 # --- 1. build -----------------------------------------------------------------
-FROM node:25-alpine AS build
+# Node 24, the version CI tests. Node 25 dropped the bundled corepack, which
+# runs the pnpm pinned in package.json's packageManager.
+FROM node:24-alpine AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=true NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /repo
@@ -22,7 +24,7 @@ RUN cd apps/site && pnpm exec next build
 RUN cd apps/app && SITE_DIR=/repo/apps/site/out pnpm exec vite build
 
 # --- 2. final -----------------------------------------------------------------
-FROM node:25-alpine
+FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 MIGRATIONS_DIR=/app/drizzle
 # The default database is a SQLite file here; compose mounts a volume on it.

@@ -28,3 +28,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A Node major also moves CI, the README and corepack, so bump it by hand.
+    # The 24 to 25 bump broke the image build.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
