@@ -5,7 +5,7 @@ description: Pohon Keluarga is a self-hosted family tree your whole family keeps
 
 Pohon Keluarga ("family tree" in Indonesian) is a web app for keeping a family tree with the people in it. You add people, link parents, children and partners, and see everyone on one canvas. Each card says how that person is related to whoever you're looking from: Kakek, Bibi, Sepupu, Besan.
 
-It runs as one Docker container. Data lives in SQLite, either a local file or a libSQL server you point it at. The [quickstart](/docs/quickstart) takes it from zero to a first tree.
+You run your own copy, for free on Cloudflare or as one Docker container, and the data lives in SQLite. [Self-hosting](/docs/self-hosting) helps you pick a path and walks through it step by step. The [quickstart](/docs/quickstart) tries it on your own computer first.
 
 <ArchitectureDiagram>
   Browsers and agents reach the Pohon Keluarga container through your proxy or tunnel. The container serves the app, this site and the MCP endpoint, and stores everything in one SQLite database over libSQL.
