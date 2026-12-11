@@ -22,7 +22,7 @@ scripts/     the combined build (build.sh), worktree setup and cleanup, the styl
 
 The default build is the Node server in the Docker image. It talks to SQLite through `@libsql/client` and `drizzle-orm/libsql` (`src/server/db/node.ts`). `DATABASE_URL` is a local file in development (`file:./data/pohonkeluarga.db`) and a file or libSQL URL in production.
 
-`TARGET=cloudflare bash scripts/build.sh` builds a Cloudflare Worker for people who self-host there (`apps/site/content/docs/cloudflare.mdx`). It uses a D1 database bound as `DB`, or else a libSQL server at `DATABASE_URL` (`src/server/db/workers.ts`). The maintainer's own instance stays on Docker.
+`TARGET=cloudflare bash scripts/build.sh` builds a Cloudflare Worker (`apps/site/content/docs/cloudflare.mdx`). It uses a D1 database bound as `DB`, or else a libSQL server at `DATABASE_URL` (`src/server/db/workers.ts`). The maintainer's own instance runs this build (see Production). Docker stays the default for self-hosters, so both builds have to keep working.
 
 Every query goes through the shared `Db` type from `src/server/db/client.ts`, so both drivers run the same code. Write with `runBatch`, never an interactive transaction, because D1 has none. Don't add a third driver.
 
@@ -105,4 +105,8 @@ The T3 actions in `t3.json` need importing in Settings > Projects > Actions.
 
 ## Production
 
-Production is the maintainer's instance, a Docker container on their own host. Don't deploy or write to the production database from a dev session.
+Production is the maintainer's instance at pohonkeluarga.zakiego.com: the Cloudflare Worker `pohonkeluarga` with the D1 database `pohonkeluarga`, on the maintainer's Cloudflare account. Its settings are `apps/app/wrangler.production.jsonc`, and `AUTH_SECRET` is a Worker secret.
+
+Workers Builds deploys every push to `main`: it copies that file to `apps/app/wrangler.jsonc`, runs `TARGET=cloudflare bash scripts/build.sh`, then `wrangler deploy` in `apps/app`. A pull request that breaks the Worker build breaks production, so check `TARGET=cloudflare bash scripts/build.sh` before merging changes to the server, the build or the wrangler settings.
+
+Don't deploy or write to the production database from a dev session.
