@@ -1,5 +1,6 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ReactNode } from "react"
+import { NotFound, RouteError } from "@/components/route-error"
 import { Toaster } from "@/components/ui/toast"
 import { I18nProvider } from "@/i18n/context"
 import { getLocale } from "@/i18n/locale"
@@ -27,16 +28,17 @@ export const Route = createRootRoute({
     ],
   }),
   component: Root,
+  errorComponent: RouteError,
+  notFoundComponent: NotFound,
   shellComponent: RootDocument,
 })
 
 function Root() {
-  const { locale } = Route.useLoaderData()
   return (
-    <I18nProvider locale={locale}>
+    <>
       <Toaster />
       <Outlet />
-    </I18nProvider>
+    </>
   )
 }
 
@@ -49,7 +51,8 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        {/* Here rather than in Root, so the root error page is translated too. */}
+        <I18nProvider locale={locale}>{children}</I18nProvider>
         <Scripts />
       </body>
     </html>
