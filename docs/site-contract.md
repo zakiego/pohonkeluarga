@@ -30,7 +30,7 @@ The default genealogy page is beige paper, a green leafy tree illustration, smil
 ## Docs
 
 - The docs use the app's face (Inter) and neutrals.
-- Pages: Overview, Quickstart, The tree, Kinship names, Sharing, MCP, Self-hosting, Configuration, Changelog.
+- Pages: Overview, Quickstart, The tree, Kinship names, Sharing, MCP, Self-hosting, Cloudflare, Docker, Configuration, Changelog.
 
 ## States and sizes
 

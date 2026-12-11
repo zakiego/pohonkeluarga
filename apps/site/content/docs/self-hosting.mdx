@@ -1,32 +1,67 @@
 ---
 title: Self-hosting
-description: Run Pohon Keluarga on your own server with Docker, behind a proxy or tunnel.
+description: Put your own copy of Pohon Keluarga online, on Cloudflare for free or with Docker on your own machine.
 ---
 
-The repo's `compose.yaml` builds one image with the app and this site in it, and publishes it on `127.0.0.1:4817`, reachable only from the host. Put a reverse proxy or a tunnel in front for HTTPS.
+Self-hosting means you run your own copy of Pohon Keluarga, and your family's tree lives in your account instead of someone else's. You don't need to have deployed anything before. Pick a path below and follow its steps in order.
 
-```bash
-docker compose up -d --build
-curl -s http://127.0.0.1:4817/api/health
-```
+## Pick your path
 
-The health check answers `{"ok":true}` once the database responds. Migrations run on start, so an upgrade is a pull and a rebuild:
+| Path | Who it's for | Costs | Time |
+| --- | --- | --- | --- |
+| [Cloudflare](/docs/cloudflare) | Most people. No server to look after, and you get a web address right away. | Free plan is enough | About 30 minutes |
+| [Docker](/docs/docker) | People who already have a computer or VPS that stays on, or want the data on their own disk. | Your own machine, or a VPS | About 15 minutes on your computer, more on a VPS |
 
-```bash
-git pull
-docker compose up -d --build
-```
+Not sure? Pick Cloudflare. You can move to Docker later.
 
-## Where the data lives
+Just want to try it on your laptop first? The [quickstart](/docs/quickstart) runs it locally with one command.
 
-With no `DATABASE_URL`, data goes to a SQLite file in the `data` volume. Back it up by copying the file while the container is stopped, or with `sqlite3 .backup`.
+## What every path needs
 
-To keep data outside the container, point `DATABASE_URL` at any libSQL server, such as a self-hosted [Lumbung](https://lumbung.zakiego.com), and set `DATABASE_AUTH_TOKEN`. See [Configuration](/docs/configuration).
+- A [GitHub](https://github.com/signup) account, to make your own copy (a fork) of the code. It's free.
+- A terminal. On macOS that's the Terminal app, on Linux any terminal. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install), because the build scripts are written for bash.
+- [Git](https://git-scm.com/downloads), to download the code. Check it's there with `git --version`.
 
-## Without a server
+Each path's page lists the rest, such as Node.js or Docker, with how to install it.
 
-To skip Docker and run on Cloudflare Workers, with the data in D1 or Turso, see [Cloudflare](/docs/cloudflare).
+## Why fork first
 
-## Sign-ups
+A fork is your own copy of the repo on GitHub. You deploy from it, and when a new version comes out you press **Sync fork** to pull the changes in. Both guides start with it.
 
-Anyone who reaches the app can create an account by default. Set `SIGNUP=invite` to allow only emails that have a pending tree invite.
+<Steps>
+<Step>
+
+### Open the repo
+
+Go to [github.com/zakiego/pohonkeluarga](https://github.com/zakiego/pohonkeluarga) and sign in.
+
+</Step>
+<Step>
+
+### Press Fork
+
+Click **Fork** at the top right of the page.
+
+![The top of the repo page on GitHub, with the Fork button marked](/docs/screenshots/github-fork.webp)
+
+On the **Create a new fork** page, keep your account as the **Owner** and the name as `pohonkeluarga`, then click **Create fork**.
+
+</Step>
+<Step>
+
+### Check where you landed
+
+The address bar now shows `github.com/YOUR-NAME/pohonkeluarga`, with your GitHub username in place of `YOUR-NAME`. That's your fork. Keep the tab open: you'll copy its address in the next guide.
+
+</Step>
+</Steps>
+
+## After it's online
+
+<Callout title="Close sign-ups once your family is in">
+Anyone who can open your site can create an account. After you've made yours, set `SIGNUP` to `invite`, so only people you invite to a tree can sign up. Each guide shows where that setting lives.
+</Callout>
+
+- Invite relatives from a tree's **Anggota** (Members) page. See [Sharing](/docs/sharing).
+- Every setting the server reads is on [Configuration](/docs/configuration).
+- Watch the [changelog](/docs/changelog) for new versions. Each guide has a "Keeping it updated" section.
