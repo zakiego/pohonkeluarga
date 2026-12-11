@@ -1,0 +1,31 @@
+// The maintainer's own instance at pohonkeluarga.zakiego.com. Self-hosters copy
+// wrangler.example.jsonc instead. The deploy copies this file to wrangler.jsonc
+// before the build. Secrets (AUTH_SECRET) are Worker secrets, never in this file.
+{
+  "name": "pohonkeluarga",
+  "account_id": "4ff140db4fae29f31ae5f481dc6fb6a4",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "PUBLIC_URL": "https://pohonkeluarga.zakiego.com",
+    "SIGNUP": "open"
+  },
+  // Serve /docs/mcp from docs/mcp/index.html without a redirect, the way the
+  // Node server does.
+  "assets": { "html_handling": "drop-trailing-slash" },
+  "routes": [{ "pattern": "pohonkeluarga.zakiego.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "PASSWORD_HASHER", "class_name": "PasswordHasher" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PasswordHasher"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pohonkeluarga",
+      "database_id": "331d2885-4ae9-4aca-ae58-a71963e0fcfb"
+    }
+  ]
+}

@@ -41,6 +41,13 @@ jobs:
       - name: Build the site and the app
         run: bash scripts/build.sh
 
+      # Production deploys this build from main (Workers Builds), with the same
+      # settings file.
+      - name: Build the Cloudflare Worker
+        run: |
+          cp apps/app/wrangler.production.jsonc apps/app/wrangler.jsonc
+          TARGET=cloudflare bash scripts/build.sh
+
   # The desktop app (apps/desktop): its Go vet and tests, and its copy of the
   # web app's messages.
   desktop:
