@@ -6,7 +6,7 @@ A self-hosted family tree your whole family keeps together. Add people, link par
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/docs/screenshots/tree-dark.webp">
-  <img src="apps/site/public/docs/screenshots/tree-light.webp" alt="A family tree on the canvas: three generations joined by smooth green lines, each card with a kinship label" width="1280" height="820">
+  <img src="apps/site/public/docs/screenshots/tree-light.webp" alt="A whole family tree on the canvas: five generations joined by smooth green lines, each card with a kinship label" width="1280" height="720">
 </picture>
 
 "Pohon keluarga" means family tree in Indonesian. The app speaks Indonesian by default and English when you switch, and it names relatives the way an Indonesian family does: Ayah, Bibi, Mertua, Besan. It runs as one Docker container with SQLite, either a local file or a libSQL server.
