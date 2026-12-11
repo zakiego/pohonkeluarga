@@ -1,0 +1,325 @@
+---
+title: Docker
+description: Run Pohon Keluarga with Docker on your own computer or a VPS, step by step.
+---
+
+This guide runs Pohon Keluarga in Docker, a tool that runs an app in a sealed box called a container. One container holds the app and this site, and the data is a SQLite file on your machine. It works on a computer at home or on a VPS, a small rented server.
+
+## What you need
+
+- A [GitHub](https://github.com/signup) account. Free.
+- [Git](https://git-scm.com/downloads).
+- [Docker](https://docs.docker.com/get-started/get-docker/): Docker Desktop on macOS and Windows, Docker Engine on Linux.
+- A terminal: Terminal on macOS, any terminal on Linux, [WSL](https://learn.microsoft.com/windows/wsl/install) on Windows.
+- About 15 minutes on your computer. The first build takes a few of those.
+
+To put it online on a VPS, you also need:
+
+- A VPS running Ubuntu or Debian that you can reach over SSH.
+- A domain, or a subdomain of one you own, such as `family.example.com`.
+
+Each command below goes in its own line in the terminal. Type or paste it, press Enter, and wait for the prompt to come back before the next one. On a VPS, run them in your SSH session.
+
+## Run it
+
+<Steps>
+<Step>
+
+### Fork the repo
+
+Open [github.com/zakiego/pohonkeluarga](https://github.com/zakiego/pohonkeluarga), click **Fork** at the top right, then **Create fork**. You land on `github.com/YOUR-NAME/pohonkeluarga`, your own copy. [Self-hosting](/docs/self-hosting#why-fork-first) has the same steps with more detail.
+
+![The top of the repo page on GitHub, with the Fork button marked](/docs/screenshots/github-fork.webp)
+
+</Step>
+<Step>
+
+### Install Docker
+
+<Tabs items={["Your computer", "A VPS"]}>
+<Tab value="Your computer">
+
+Download Docker Desktop from [docker.com](https://docs.docker.com/get-started/get-docker/), install it and open it. Leave it running in the background.
+
+</Tab>
+<Tab value="A VPS">
+
+Docker's install script sets up Docker Engine and Compose on Ubuntu and Debian:
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+```
+
+Then let your user run Docker without `sudo`, and log out and back in so it takes effect:
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+</Tab>
+</Tabs>
+
+Check it:
+
+```bash
+docker compose version
+```
+
+You should see `Docker Compose version` and a number. If it says `command not found`, Docker isn't installed or isn't running yet.
+
+</Step>
+<Step>
+
+### Download your fork
+
+Replace `YOUR-NAME` with your GitHub username:
+
+```bash
+git clone https://github.com/YOUR-NAME/pohonkeluarga.git
+cd pohonkeluarga
+```
+
+Git prints `Cloning into 'pohonkeluarga'...` and you're now inside the folder.
+
+</Step>
+<Step>
+
+### Write the settings file
+
+The settings go in a file called `.env` in this folder. It needs two values:
+
+- `PUBLIC_URL` is the address people open. Sign-in and invite links use it.
+- `AUTH_SECRET` is a long random string the server signs sign-ins with. `openssl rand -hex 32` makes one.
+
+This command writes both at once, with a fresh secret:
+
+<Tabs items={["Your computer", "A VPS"]}>
+<Tab value="Your computer">
+
+```bash
+printf 'PUBLIC_URL=http://localhost:4817\nAUTH_SECRET=%s\nSIGNUP=open\n' "$(openssl rand -hex 32)" > .env
+```
+
+</Tab>
+<Tab value="A VPS">
+
+Use your own domain in place of `family.example.com`:
+
+```bash
+printf 'PUBLIC_URL=https://family.example.com\nAUTH_SECRET=%s\nSIGNUP=open\n' "$(openssl rand -hex 32)" > .env
+```
+
+</Tab>
+</Tabs>
+
+Look at the result:
+
+```bash
+cat .env
+```
+
+You should see three lines, with 64 letters and numbers after `AUTH_SECRET=`. Keep that string the same from now on: changing it signs everyone out. [Configuration](/docs/configuration) lists the other settings.
+
+</Step>
+<Step>
+
+### Build and start
+
+```bash
+docker compose up -d --build
+```
+
+The first run builds the image, which takes a few minutes. It ends with a line like `Container pohonkeluarga-app-1 Started`.
+
+</Step>
+<Step>
+
+### Check it's running
+
+```bash
+curl -s http://127.0.0.1:4817/api/health
+```
+
+You should see `{"ok":true}`. That means the app is up and the database answers. If you see nothing, wait 30 seconds and try again, then check [troubleshooting](#troubleshooting).
+
+</Step>
+<Step>
+
+### Open it
+
+On your computer, open [http://localhost:4817](http://localhost:4817). You see this site's home page, running on your machine.
+
+On a VPS, the app only listens inside the server for now. Follow [Put it online with HTTPS](#put-it-online-with-https), then come back.
+
+</Step>
+<Step>
+
+### Create your account
+
+Add `/signup` to the address, enter your name, email and a password of at least 8 characters, and click **Buat akun** (Create account).
+
+![The sign-up page with a name, an email and a password filled in](/docs/screenshots/signup.webp)
+
+You're in. Start with **Pohon baru** (New tree), and [The tree](/docs/tree#your-first-tree) shows what to do next.
+
+</Step>
+<Step>
+
+### Close sign-ups
+
+Anyone who can open your site can sign up until you change this. Open `.env` in a text editor (`nano .env` works in any terminal) and change the last line to:
+
+```bash
+SIGNUP=invite
+```
+
+Save, then apply it:
+
+```bash
+docker compose up -d
+```
+
+From now on only emails you've invited to a tree can sign up. See [Sharing](/docs/sharing).
+
+</Step>
+</Steps>
+
+## Put it online with HTTPS
+
+The container only answers on `127.0.0.1:4817`, so nobody outside the machine can reach it directly. To put it online you need something in front that adds HTTPS. Caddy is a web server that does it with two lines of config and gets the certificate for you.
+
+<Steps>
+<Step>
+
+### Point your domain at the VPS
+
+In your domain's DNS settings, add an `A` record. Set its name to the part before your domain (`family` for `family.example.com`) and its value to your VPS's IP address. It can take a few minutes to start working.
+
+</Step>
+<Step>
+
+### Install Caddy
+
+Follow the Ubuntu and Debian steps on [Caddy's install page](https://caddyserver.com/docs/install). Then check it:
+
+```bash
+caddy version
+```
+
+</Step>
+<Step>
+
+### Tell Caddy about the app
+
+Open Caddy's config file:
+
+```bash
+sudo nano /etc/caddy/Caddyfile
+```
+
+Replace everything in it with these lines, using your domain:
+
+```txt
+family.example.com {
+	reverse_proxy 127.0.0.1:4817
+}
+```
+
+Save with Ctrl+O and Enter, close with Ctrl+X, then reload Caddy:
+
+```bash
+sudo systemctl reload caddy
+```
+
+</Step>
+<Step>
+
+### Open your site
+
+Open `https://family.example.com`. The first visit can take a few seconds while Caddy gets the certificate. Then create your account and close sign-ups, as in the steps above.
+
+</Step>
+</Steps>
+
+The VPS's firewall has to allow ports 80 and 443. If you'd rather not open ports, a tunnel such as [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) connects the container to the internet from the inside.
+
+## Keeping it updated
+
+New versions land in the [changelog](/docs/changelog). Read the Breaking section first if there is one.
+
+1. Open your fork on GitHub. If it's behind, a bar says `This branch is X commits behind zakiego/pohonkeluarga:main`. Click **Sync fork**, then **Update branch**.
+2. On the machine that runs it, from the `pohonkeluarga` folder, download the changes and rebuild:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Your `.env` and your data stay as they are. Database changes run when the new container starts. Each build leaves the old image behind, and this clears the ones nothing uses:
+
+```bash
+docker image prune -f
+```
+
+## Backups
+
+The data is one file, `pohonkeluarga.db`, in a Docker volume. Stop the app, copy the file out, and start it again:
+
+```bash
+docker compose stop
+docker compose cp app:/app/data/pohonkeluarga.db ./pohonkeluarga-backup.db
+docker compose start
+```
+
+The app is down for those few seconds. Move `pohonkeluarga-backup.db` somewhere safe, off this machine, and do it now and then, for example once a month or before an update.
+
+To restore a backup, copy it back in and give the file back to the app's user:
+
+```bash
+docker compose stop
+docker compose cp ./pohonkeluarga-backup.db app:/app/data/pohonkeluarga.db
+docker compose run --rm --user root app chown node:node /app/data/pohonkeluarga.db
+docker compose start
+```
+
+If you point `DATABASE_URL` at a libSQL server instead of the file, use that server's backups.
+
+## Troubleshooting
+
+See what the app is saying, the most recent lines first:
+
+```bash
+docker compose logs app --tail 50
+```
+
+### Cannot connect to the Docker daemon
+
+Docker isn't running. Open Docker Desktop, or on Linux run `sudo systemctl start docker`, then try again.
+
+### Permission denied on the Docker socket
+
+Your user can't run Docker yet. Run `sudo usermod -aG docker $USER`, log out, log back in, and try again.
+
+### Port 4817 is already allocated
+
+Something else on the machine uses port 4817, often an older copy of this app. Run `docker ps` to find it and stop it, then run `docker compose up -d` again.
+
+### The build stops with Killed or code 137
+
+The machine ran out of memory while building. Close other apps, or on a VPS add swap or pick a size with more memory, then build again.
+
+### The health check shows ok false
+
+The app can't reach its database. If you set `DATABASE_URL`, check the address and `DATABASE_AUTH_TOKEN`. The logs name the error.
+
+### The logs say AUTH_SECRET is not set
+
+`.env` is missing or not next to `compose.yaml`. Go back to the settings step, write it in the `pohonkeluarga` folder, then run `docker compose up -d`.
+
+### Sign-in sends you back to the sign-in page
+
+`PUBLIC_URL` doesn't match the address in your browser. `http://localhost:4817` and `http://127.0.0.1:4817` count as different. Open exactly the address in `.env`, or change `.env` and run `docker compose up -d`.
+
+### Sign-up says it needs an invite
+
+`SIGNUP` is `invite`, so only invited emails can sign up. Invite that email to a tree first, or set `SIGNUP=open` for a moment.

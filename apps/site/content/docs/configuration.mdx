@@ -1,25 +1,82 @@
 ---
 title: Configuration
-description: Every environment variable the server reads.
+description: Every setting the server reads, what it does, and where to put it.
 ---
 
-Set these in the `.env` file next to `compose.yaml`. On Cloudflare Workers they go in `wrangler.jsonc` and Worker secrets instead. See [Cloudflare](/docs/cloudflare).
+Pohon Keluarga reads a few settings when it starts. Only two are required: `PUBLIC_URL` and `AUTH_SECRET`.
+
+## The settings
+
+| Setting | Required | Default | What it does |
+| --- | --- | --- | --- |
+| `PUBLIC_URL` | Yes | | The address people open, like `https://family.example.com`. Sign-in cookies and invite links use it. |
+| `AUTH_SECRET` | Yes | | A long random string that signs sign-ins. Changing it signs everyone out. |
+| `DATABASE_URL` | No | `file:./data/pohonkeluarga.db` | Where the data lives: a local `file:` path or a libSQL server's address |
+| `DATABASE_AUTH_TOKEN` | No | | The token for a libSQL server |
+| `SIGNUP` | No | `open` | `open` lets anyone sign up. `invite` only lets in emails with a pending tree invite. |
+| `PORT` | No | `3000` | The port inside the container. Docker only. |
+
+## Make a secret
+
+Run this in a terminal and use what it prints as `AUTH_SECRET`:
+
+```bash
+openssl rand -hex 32
+```
+
+It prints 64 random letters and numbers. Make it once and keep it. If you lose it, make a new one: everyone has to sign in again, but no data is lost.
+
+## Get the address right
+
+`PUBLIC_URL` has to be exactly the address in the browser's address bar, with `http://` or `https://` and no `/` at the end. If they differ, sign-in fails. `http://localhost:4817` and `http://127.0.0.1:4817` count as different addresses.
+
+## Where the settings go
+
+<Tabs items={["Docker", "Cloudflare"]}>
+<Tab value="Docker">
+
+Put them in a file called `.env` next to `compose.yaml`, one per line. The repo's `env.example` is a starting point:
 
 ```bash
 PUBLIC_URL=https://family.example.com
-AUTH_SECRET=0b5d...a long random string
-DATABASE_URL=https://lumbung.example.com/libsql/pohonkeluarga/main/
-DATABASE_AUTH_TOKEN=lmb_...
-SIGNUP=open
+AUTH_SECRET=paste the output of openssl rand -hex 32
+SIGNUP=invite
 ```
 
-| Variable | Required | Default | What it does |
-| --- | --- | --- | --- |
-| `PUBLIC_URL` | Yes | | The address people open. Sign-in cookies and invite links use it. |
-| `AUTH_SECRET` | Yes | | Signs sessions. Use `openssl rand -hex 32`. Changing it signs everyone out. |
-| `DATABASE_URL` | No | `file:./data/pohonkeluarga.db` | A libSQL URL or a local `file:` path |
-| `DATABASE_AUTH_TOKEN` | No | | The token for a libSQL server |
-| `SIGNUP` | No | `open` | `invite` limits sign-up to emails with a pending invite |
-| `PORT` | No | `3000` | The port inside the container |
+Run `docker compose up -d` after a change, and the container restarts with the new values.
 
-Any of these can come from a file instead: set the name with `_FILE` on the end to the file's path. With Docker secrets that's `AUTH_SECRET_FILE=/run/secrets/auth-secret` and `DATABASE_AUTH_TOKEN_FILE=/run/secrets/database-token`.
+Any setting can also come from a file: add `_FILE` to its name and set it to the file's path. With Docker secrets that's `AUTH_SECRET_FILE=/run/secrets/auth-secret` and `DATABASE_AUTH_TOKEN_FILE=/run/secrets/database-token`.
+
+</Tab>
+<Tab value="Cloudflare">
+
+`PUBLIC_URL` and `SIGNUP` go in `apps/app/wrangler.jsonc`, under `vars`:
+
+```jsonc
+"vars": {
+  "PUBLIC_URL": "https://pohonkeluarga.your-name.workers.dev",
+  "SIGNUP": "invite"
+}
+```
+
+Build and deploy again after a change. The secrets go in Cloudflare with Wrangler, from `apps/app`, and apply as soon as they're saved:
+
+```bash
+pnpm dlx wrangler secret put AUTH_SECRET
+```
+
+`DATABASE_URL` and `DATABASE_AUTH_TOKEN` are only for a libSQL server such as Turso, and go in the same way. With D1, leave them out. `PORT` and the `_FILE` settings don't apply. The [Cloudflare guide](/docs/cloudflare) walks through all of it.
+
+</Tab>
+</Tabs>
+
+## Keep the data on a libSQL server
+
+By default the data is a SQLite file. To keep it on a libSQL server instead, such as [Turso](https://turso.tech) or a self-hosted [Lumbung](https://lumbung.zakiego.com), set both:
+
+```bash
+DATABASE_URL=https://lumbung.example.com/libsql/pohonkeluarga/main/
+DATABASE_AUTH_TOKEN=lmb_...
+```
+
+The tables are created on the first start.

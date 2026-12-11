@@ -3,17 +3,79 @@ title: The tree
 description: How the canvas lays out a family, and how to add and link people.
 ---
 
-The tree page draws a branch of the family: an ancestor of the person in the center, and everyone who descends from them. When both parents have parents of their own in the tree, it draws the father's branch and the mother's side by side instead.
+The tree page is where you add your family and see them all at once. This page starts with your first tree, step by step, then explains everything you see on the canvas.
 
+## Your first tree
+
+<Steps>
+<Step>
+
+### Make a tree
+
+On the home page, click **Pohon baru** (New tree). Give it a name, such as the family's surname, and click **Simpan** (Save).
+
+![The New tree dialog with the name Keluarga Besar Rahman typed in](/docs/screenshots/new-tree.webp)
+
+</Step>
+<Step>
+
+### Add the first person
+
+The new tree is empty and says **Pohon ini masih kosong** (this tree is still empty). Click **Tambah orang** (Add person) and fill in what you know. Only the name matters at first, and even that can wait. Most people start with themselves.
+
+</Step>
+<Step>
+
+### Add their family
+
+Click the person's card to open their details. If the click only moves them to the center, click once more. At the end of each list there's a button to add a relative: **Tambah orang tua** (add parent), **Tambah pasangan** (add partner) and **Tambah anak** (add child).
+
+![A person's details panel, with the add parent, add partner and add child buttons marked](/docs/screenshots/person-details.webp)
+
+</Step>
+<Step>
+
+### Fill in the form
+
+Pick how they're related at the top, then fill in their name, nickname and birth date. Click **Simpan** (Save), and the new card shows up on the tree, joined by a line.
+
+![The add child dialog, with Kandung, Angkat and Tiri at the top and the name, nickname and birth date fields below](/docs/screenshots/add-relative.webp)
+
+</Step>
+<Step>
+
+### Keep going
+
+Click any card to put that person in the center, then add their family the same way. Every label on the tree changes to say what each person is to the one in the center.
+
+</Step>
+</Steps>
+
+## Reading the canvas
+
+![The tree centered on Budi Rahman: generations labeled on the left, his parents above, his wife beside him, three children below with one dashed line](/docs/screenshots/tree-canvas.webp)
+
+- Each card is one person, with their name, what they are to the person in the center (like **Ayah**, father) and their years.
+- The person in the center has a green ring.
 - Generations run top to bottom, labeled Generasi 1, 2, 3 on the left.
-- Partners sit side by side, joined by a short line with a heart. A faded heart means the marriage ended in divorce.
+- A solid line joins a parent to their biological child. A dashed line means adopted or step.
+- Partners sit side by side, joined by a heart.
+
+The legend in the bottom left corner names the lines: **Kandung** (biological), **Angkat · Tiri** (adopted, step) and **Pasangan** (partner).
+
+### The finer rules
+
+The tree draws a branch of the family: an ancestor of the person in the center, and everyone who descends from them. When both parents have parents of their own in the tree, it draws the father's branch and the mother's side by side instead.
+
+- A faded heart means the marriage ended in divorce.
 - Parents who never married still sit side by side, joined by a line with no heart, so their child hangs from both.
-- A solid green line joins a biological parent to a child. A dashed line means adopted or step.
 - A spouse's children from before the marriage hang from the spouse's card, as stepchildren. A former spouse's children with someone else aren't drawn.
 - A remarried parent's children sit under the marriage they come from, so the lines never cross each other.
 - Someone with a parent drawn elsewhere on the canvas, like a cousin who married into another part of the branch or a grandchild adopted by the grandparents, gets a lighter line to that parent too. A grandchild a grandparent adopted stays with the birth parents, a generation down.
-- The person in the center has a green ring. Tap someone else to put them in the center. Tap the person in the center again to open their details.
+- Tap someone else to put them in the center. Tap the person in the center again to open their details.
 - Editors see a pencil on a card when they point at it, or on the card in the center on a phone. It centers the tree on that person and opens their details, ready to edit.
+
+## Moving around
 
 Drag to move around, scroll or pinch to zoom, and use the buttons in the corner to zoom or fit the whole branch on screen.
 
@@ -23,6 +85,8 @@ The page address keeps who's in the center, the side of the family, whose detail
 
 **Cari orang** (find someone) in the top bar opens a search over everyone in the tree. Type part of a name or any nickname, pick the person, and the tree puts them in the center, on their own side of the family.
 
+![The search box over a blurred tree, with Budi typed in and Budi Rahman as the result](/docs/screenshots/search.webp)
+
 - On a computer, press Command+F on a Mac or Ctrl+F on Windows and Linux. Command+K and Ctrl+K open it too.
 - The browser's own find can't read the names on the canvas, so on the tree page those keys open this search instead.
 - The keys stay the browser's while a form or another dialog is open.
@@ -30,6 +94,8 @@ The page address keeps who's in the center, the side of the family, whose detail
 ## How two people are related
 
 Open someone's details and press **Jalur** (connection). The tree then shows only the people between the one in the center and that person: up to the ancestor they share, across a marriage, and down again. The bar at the top names both and says what the second is to the first, like **Sepupu** (cousin).
+
+![The connection from Budi Rahman to his cousin Fajar Junaidi, through their parents up to grandfather Abdul Rahman](/docs/screenshots/connection.webp)
 
 - On the person in the center the button reads **Jalur ke…** (connection to…) and asks who to show the line to.
 - **Balik arah** (reverse) reads it from the other person's side, so **Om** (uncle) becomes **Keponakan** (nephew).
@@ -58,6 +124,8 @@ Everyone belongs to more than one branch: their father's family, their mother's,
 
 ## View settings
 
+![The view panel open on the left, with the side of the family, generations above and below, and switches for labels, years and former partners](/docs/screenshots/view-settings.webp)
+
 The same panel, **Tampilan** (View), changes what the canvas draws. On a phone it opens as a sheet from the bottom. It's saved in your browser, so it doesn't change the tree for anyone else. A setting you change also goes in the page address, so a shared link draws the tree the way you see it.
 
 | Setting | What it does |
@@ -74,6 +142,8 @@ The same panel, **Tampilan** (View), changes what the canvas draws. On a phone i
 
 Open someone's details with the pencil on their card, or by tapping them once they're in the center. Editors and owners see **Tambah orang tua**, **Tambah pasangan** and **Tambah anak** (add parent, partner, child) as the last row of each list in the panel. Each one either creates a new person or links someone who's already in the tree.
 
+The dialog has three tabs. **Orang baru** (new person) creates someone. **Pilih dari pohon** (pick from tree) links someone who's already in the tree, for example when two cousins marry.
+
 Pick **Tidak dikenal** (unknown) for someone you know exists but whose name and details you don't, like an uncle's other two children when you only know one. For a child, set **Jumlah** (how many) to add several at once. They show on the tree as **Tidak diketahui** (unknown), and you can fill them in later from their card. The person form also saves with a blank name. Someone with a blank name but a nickname shows by the nickname, since families often know only what they call someone.
 
 When adding a parent or child, pick **Kandung**, **Angkat** or **Tiri** (biological, adopted, step). When adding a partner, pick **Menikah**, **Bercerai** or **Ditinggal wafat** (married, divorced, widowed).
@@ -82,12 +152,12 @@ When adding a parent or child, pick **Kandung**, **Angkat** or **Tiri** (biologi
 
 Each parent, partner and child in the details panel has a menu with **Ubah hubungan** (edit link) and **Hapus hubungan** (remove link). With a mouse, it shows when you point at the row.
 
+- For a parent or child, edit changes the kind: biological, adopted or step.
+- For a partner, edit sets the status, the wedding date and, once it has ended, the end date.
+
 ## Sharing someone
 
 The menu at the top of someone's details has **Salin tautan** (copy link). The link opens the tree with that person in the center, on any screen. The same menu has **Salin ID** (copy ID) for agents, and **Hapus** (delete) for editors.
-
-- For a parent or child, edit changes the kind: biological, adopted or step.
-- For a partner, edit sets the status, the wedding date and, once it has ended, the end date.
 
 ## What the app refuses
 
