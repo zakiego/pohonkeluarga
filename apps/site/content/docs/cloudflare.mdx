@@ -1,111 +1,254 @@
 ---
 title: Cloudflare
-description: Run Pohon Keluarga on Cloudflare Workers, with the data in D1 or Turso.
+description: Deploy Pohon Keluarga to Cloudflare for free, step by step, with no server to look after.
 ---
 
-Pohon Keluarga can run as a Cloudflare Worker instead of a Docker container. You don't need a server: the app, this site and the database all live in your Cloudflare account.
-
-Pick where the data goes:
-
-- D1, Cloudflare's own SQLite database. Everything stays in one account.
-- Turso, or any other libSQL server. Pick this if you want the data outside Cloudflare, or plan to move it to Docker later.
+This guide puts Pohon Keluarga on Cloudflare Workers, Cloudflare's way of running code without a server. The app, this site and the database all live in your Cloudflare account, and you get an address like `https://pohonkeluarga.your-name.workers.dev`. You don't need to have deployed anything before.
 
 ## What you need
 
-- A Cloudflare account. The free Workers plan is enough.
-- Node.js and pnpm
-- A copy of the repo
+- A [GitHub](https://github.com/signup) account. Free.
+- A [Cloudflare](https://dash.cloudflare.com/sign-up) account. The free plan is enough, and you don't need a card.
+- [Git](https://git-scm.com/downloads).
+- [Node.js](https://nodejs.org) version 24 or newer. The LTS download on the home page works.
+- [pnpm](https://pnpm.io/installation), the package installer this repo uses. Step 2 installs it.
+- A terminal: Terminal on macOS, any terminal on Linux, [WSL](https://learn.microsoft.com/windows/wsl/install) on Windows.
+- About 30 minutes.
 
-```bash
-git clone https://github.com/zakiego/pohonkeluarga.git
-cd pohonkeluarga
-pnpm install
-pnpm dlx wrangler login
-```
+Each command below goes in its own line in the terminal. Type or paste it, press Enter, and wait for the prompt to come back before the next one.
 
-## Set it up
+## Deploy it
 
 <Steps>
 <Step>
 
-### Copy the settings file
+### Fork the repo
+
+Open [github.com/zakiego/pohonkeluarga](https://github.com/zakiego/pohonkeluarga), click **Fork** at the top right, then **Create fork**. You land on `github.com/YOUR-NAME/pohonkeluarga`, your own copy. [Self-hosting](/docs/self-hosting#why-fork-first) has the same steps with more detail.
+
+</Step>
+<Step>
+
+### Check your tools
+
+```bash
+git --version
+node --version
+```
+
+You should see something like `git version 2.50.0` and `v24.11.0`. If `node` prints a number below 24, install a newer one from [nodejs.org](https://nodejs.org).
+
+Install pnpm:
+
+```bash
+curl -fsSL https://get.pnpm.io/install.sh | sh -
+```
+
+Close the terminal and open a new one, then check it:
+
+```bash
+pnpm --version
+```
+
+Any version number means it worked. pnpm switches to the version the repo asks for on its own.
+
+</Step>
+<Step>
+
+### Download your fork
+
+Replace `YOUR-NAME` with your GitHub username:
+
+```bash
+git clone https://github.com/YOUR-NAME/pohonkeluarga.git
+cd pohonkeluarga
+```
+
+Git prints `Cloning into 'pohonkeluarga'...` and you're now inside the folder.
+
+</Step>
+<Step>
+
+### Install the dependencies
+
+```bash
+pnpm install
+```
+
+This downloads the libraries the app is built from. It takes a minute or two and ends with a line that starts with `Done in`.
+
+</Step>
+<Step>
+
+### Log in to Cloudflare
+
+```bash
+pnpm dlx wrangler login
+```
+
+Wrangler is Cloudflare's command-line tool, and `pnpm dlx` runs it without installing it. A browser tab opens and asks you to allow Wrangler into your Cloudflare account. Click **Allow**. The terminal then says `Successfully logged in`.
+
+</Step>
+<Step>
+
+### Make your settings file
 
 ```bash
 cd apps/app
 cp wrangler.example.jsonc wrangler.jsonc
 ```
 
-Run every command from here on in `apps/app`. Leave `PUBLIC_URL` as it is for now: you'll know the real address after the first deploy.
+Run every command from here on inside `apps/app`. `wrangler.jsonc` holds your settings. Git ignores it, so it stays on your computer and never goes into your fork.
 
 </Step>
 <Step>
 
-### Make the database
-
-For D1:
+### Create the database
 
 ```bash
 pnpm dlx wrangler d1 create pohonkeluarga
 ```
 
-Paste the `database_id` it prints into the `d1_databases` block of `wrangler.jsonc`. If wrangler offers to add the binding for you, say no, since the block is already there and has to be named `DB`.
+D1 is Cloudflare's database. The command prints a block with a line like this:
 
-For Turso, create a database in Turso, then delete the `d1_databases` block from `wrangler.jsonc`. You'll add its URL and token as secrets after the first deploy.
+```json
+"database_id": "8b3a1c2e-0000-4a5b-9c8d-123456789abc"
+```
+
+If it asks whether Wrangler should add the database to your config for you, answer no. The block is already in the file, and it has to keep the name `DB`.
+
+Open `wrangler.jsonc` in any text editor. Find `d1_databases` near the bottom and replace the text after `"database_id":` with your id, keeping the quotes:
+
+```jsonc
+"d1_databases": [
+  {
+    "binding": "DB",
+    "database_name": "pohonkeluarga",
+    "database_id": "8b3a1c2e-0000-4a5b-9c8d-123456789abc"
+  }
+]
+```
+
+Save the file.
 
 </Step>
 <Step>
 
-### Build and deploy
+### Build
 
 ```bash
 TARGET=cloudflare bash ../../scripts/build.sh
-pnpm dlx wrangler deploy
 ```
 
-The build reads `wrangler.jsonc`, so build again whenever you change it. The deploy prints the Worker's address, something like `https://pohonkeluarga.your-subdomain.workers.dev`.
+This builds the site, then the app with the site inside it, as one Cloudflare Worker. It prints a lot and takes a few minutes. It's done when the prompt comes back without an error at the end.
 
 </Step>
 <Step>
 
-### Add the secrets
+### Deploy
+
+```bash
+pnpm dlx wrangler deploy
+```
+
+The first time, Wrangler may ask you to pick a `workers.dev` subdomain. Type a name you like, such as your username. When it's done, it prints your address:
+
+```txt
+https://pohonkeluarga.your-name.workers.dev
+```
+
+Copy it. The site isn't ready yet: it still needs a secret and its address.
+
+</Step>
+<Step>
+
+### Add the secret
+
+`AUTH_SECRET` is a long random string the server signs sign-ins with. Make one:
 
 ```bash
 openssl rand -hex 32
+```
+
+It prints 64 letters and numbers. Copy them, then store them in Cloudflare:
+
+```bash
 pnpm dlx wrangler secret put AUTH_SECRET
 ```
 
-Paste the random string when it asks. For Turso, add the database too:
-
-```bash
-pnpm dlx wrangler secret put DATABASE_URL
-pnpm dlx wrangler secret put DATABASE_AUTH_TOKEN
-```
-
-`DATABASE_URL` is the `libsql://` address Turso shows for the database.
+When it asks for the value, paste the string and press Enter. You should see `Success! Uploaded secret AUTH_SECRET`. Keep the string somewhere safe: changing it later signs everyone out.
 
 </Step>
 <Step>
 
 ### Set the address
 
-Put the address from the deploy into `PUBLIC_URL` in `wrangler.jsonc`, then build and deploy again. Sign-in cookies and invite links use it, so sign-in fails until it matches the address people open.
+Open `wrangler.jsonc` again. Set `PUBLIC_URL` to the address the deploy printed, with no `/` at the end:
+
+```jsonc
+"PUBLIC_URL": "https://pohonkeluarga.your-name.workers.dev",
+```
+
+Save, then build and deploy again. The build reads `wrangler.jsonc`, so every change to it needs both:
 
 ```bash
 TARGET=cloudflare bash ../../scripts/build.sh
 pnpm dlx wrangler deploy
-curl -s https://pohonkeluarga.your-subdomain.workers.dev/api/health
 ```
 
-The health check answers `{"ok":true}` once the database responds. The first request also sets up the tables.
+</Step>
+<Step>
+
+### Check it's running
+
+Use your own address:
+
+```bash
+curl -s https://pohonkeluarga.your-name.workers.dev/api/health
+```
+
+You should see `{"ok":true}`. That means the app is up and the database answers. The first request also creates the tables. If you see `{"ok":false}`, check the database step and the [troubleshooting](#troubleshooting) list.
+
+</Step>
+<Step>
+
+### Create your account
+
+Open your address in a browser. You see this site's home page. Add `/signup` to the address, enter your name, email and a password of at least 8 characters, and click **Buat akun** (Create account). You're in your own Pohon Keluarga. Start with **Pohon baru** (New tree).
+
+</Step>
+<Step>
+
+### Close sign-ups
+
+Anyone who finds your address can sign up until you change this. In `wrangler.jsonc`, set:
+
+```jsonc
+"SIGNUP": "invite"
+```
+
+Then build and deploy again, as in the address step. From now on only emails you've invited to a tree can sign up. See [Sharing](/docs/sharing).
 
 </Step>
 </Steps>
 
-## Your own domain
+## Use your own domain
 
-Add the domain in the Cloudflare dashboard under your Worker's **Settings**, in **Domains & Routes**. Then set `PUBLIC_URL` to it and build and deploy again.
+Your domain has to be added to your Cloudflare account first, so Cloudflare runs its DNS. Cloudflare's [add a site guide](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/) walks through that.
 
-## Upgrades
+1. In the dashboard, open **Workers & Pages** from the sidebar and click your `pohonkeluarga` Worker.
+2. Open the **Settings** tab and find **Domains & Routes**.
+3. Click **Add**, choose **Custom domain**, type the address you want (for example `family.example.com`) and confirm.
+4. Set `PUBLIC_URL` in `wrangler.jsonc` to `https://family.example.com`, then build and deploy again.
+
+Sign-in only works on the address in `PUBLIC_URL`, so use the new domain from then on.
+
+## Keeping it updated
+
+New versions land in the [changelog](/docs/changelog). Read the Breaking section first if there is one.
+
+1. Open your fork on GitHub. If it's behind, a bar says `This branch is X commits behind zakiego/pohonkeluarga:main`. Click **Sync fork**, then **Update branch**.
+2. In the terminal, from the `pohonkeluarga` folder, download the changes and rebuild:
 
 ```bash
 git pull
@@ -115,21 +258,82 @@ TARGET=cloudflare bash ../../scripts/build.sh
 pnpm dlx wrangler deploy
 ```
 
-New migrations run on the first request after the deploy.
+Your `wrangler.jsonc` and secrets stay as they are. Database changes run on the first request after the deploy.
 
 ## Backups
 
-For D1, export the whole database to a SQL file:
+Export the whole database to a file on your computer, from `apps/app`:
 
 ```bash
 pnpm dlx wrangler d1 export pohonkeluarga --remote --output backup.sql
 ```
 
-For Turso, use Turso's own backups.
+It writes `backup.sql` next to your settings file. Move it somewhere safe and run it again now and then, for example once a month or before an update.
+
+D1 also keeps its own history, called Time Travel, so you can roll the database back to an earlier point in time. See Cloudflare's [Time Travel docs](https://developers.cloudflare.com/d1/reference/time-travel/) for how far back your plan goes and how to restore.
+
+## Troubleshooting
+
+When something fails in the browser, watch the Worker's logs in a second terminal from `apps/app`, then try again:
+
+```bash
+pnpm dlx wrangler tail
+```
+
+### pnpm: command not found
+
+pnpm isn't installed, or the terminal was open before you installed it. Open a new terminal and run `pnpm --version`.
+
+### build.sh: No such file or directory
+
+You're not in `apps/app`. Run `cd apps/app` from the `pohonkeluarga` folder and try again.
+
+### The deploy complains about the database id
+
+The id in `wrangler.jsonc` is still the placeholder or has a typo. List your databases to copy it again, then build and deploy:
+
+```bash
+pnpm dlx wrangler d1 list
+```
+
+### The health check shows ok false
+
+The app can't reach its database. Check the `d1_databases` block, then build and deploy again. With Turso, check the `DATABASE_URL` and `DATABASE_AUTH_TOKEN` secrets.
+
+### The logs say AUTH_SECRET is not set
+
+The secret is missing. Run `pnpm dlx wrangler secret put AUTH_SECRET` and paste a string from `openssl rand -hex 32`. A secret applies as soon as it's saved, with no rebuild.
+
+### Sign-in sends you back to the sign-in page
+
+`PUBLIC_URL` doesn't match the address in your browser. Make them the same, with `https://` and no `/` at the end, then build and deploy again.
+
+### Sign-up says it needs an invite
+
+`SIGNUP` is `invite`, so only invited emails can sign up. Invite that email to a tree first, or set `SIGNUP` back to `open` for a moment.
+
+### A change to wrangler.jsonc did nothing
+
+The build copies `wrangler.jsonc` into the Worker, so run the build and the deploy again after every change.
+
+## Keep the data outside Cloudflare
+
+You can keep the database on [Turso](https://turso.tech), or any other libSQL server, instead of D1. Pick this if you want the data outside Cloudflare, or plan to move to Docker later.
+
+1. Create a database in Turso, then copy its `libsql://` address and make a token for it.
+2. In the database step, skip `d1 create` and delete the whole `d1_databases` block from `wrangler.jsonc`.
+3. After the first deploy, add both as secrets next to `AUTH_SECRET`:
+
+```bash
+pnpm dlx wrangler secret put DATABASE_URL
+pnpm dlx wrangler secret put DATABASE_AUTH_TOKEN
+```
+
+For backups, use Turso's own.
 
 ## How it differs from Docker
 
-- There's no local database file. The data is in D1 or on the libSQL server.
+- There's no database file on a disk. The data is in D1, or on the libSQL server.
 - Secrets go in with `wrangler secret put`, so the `_FILE` settings from [Configuration](/docs/configuration) don't apply.
 - `SIGNUP` and `PUBLIC_URL` live in `wrangler.jsonc`. Every other setting works the same.
 - Passwords are checked in a Durable Object called `PasswordHasher`, which `wrangler.jsonc` sets up. A password check takes 65 to 240 ms of CPU, measured on Workers Free in December 2026. A normal Free request gets 10 ms, but a Durable Object request gets 30 seconds. Keep that block, or sign-in may start failing once Cloudflare enforces the limit.
