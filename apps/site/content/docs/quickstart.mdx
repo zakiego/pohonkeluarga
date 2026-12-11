@@ -1,30 +1,48 @@
 ---
 title: Quickstart
-description: Run Pohon Keluarga with Docker, create an account and start a tree in about five minutes.
+description: Try Pohon Keluarga on your own computer with Docker, create an account and start a tree.
 ---
 
-You need Docker. Everything else comes in the image.
+This runs Pohon Keluarga on your own computer, so you can try it before putting it online. You need [Git](https://git-scm.com/downloads) and [Docker Desktop](https://docs.docker.com/get-started/get-docker/), open and running. Everything else comes in the image. To put it online for your family, see [Self-hosting](/docs/self-hosting).
 
 <Steps>
+<Step>
+
+### Download the code
+
+```bash
+git clone https://github.com/zakiego/pohonkeluarga
+cd pohonkeluarga
+```
+
+</Step>
+<Step>
+
+### Write the settings
+
+```bash
+printf 'PUBLIC_URL=http://localhost:4817\nAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+```
+
+This writes a `.env` file with the address you'll open and a fresh random secret for sign-ins. [Configuration](/docs/configuration) explains both.
+
+</Step>
 <Step>
 
 ### Start the container
 
 ```bash
-git clone https://github.com/zakiego/pohonkeluarga
-cd pohonkeluarga
-printf 'PUBLIC_URL=http://localhost:4817\nAUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
 docker compose up -d --build
 ```
 
-The app listens on `http://localhost:4817`. With no `DATABASE_URL`, it keeps a SQLite file in the container's `data` volume.
+The first run builds the image, which takes a few minutes. It ends with a line like `Container pohonkeluarga-app-1 Started`. With no `DATABASE_URL`, the data goes to a SQLite file in the container's `data` volume.
 
 </Step>
 <Step>
 
 ### Create an account
 
-Open `http://localhost:4817/signup`, enter a name, an email and a password of at least 8 characters.
+Open [http://localhost:4817/signup](http://localhost:4817/signup), enter a name, an email and a password of at least 8 characters, then click **Buat akun** (Create account).
 
 </Step>
 <Step>
@@ -37,3 +55,5 @@ Choose **Pohon baru** (New tree), give it a name like "Keluarga Besar Rahman", t
 </Steps>
 
 The app's language follows your browser and defaults to Indonesian. Switch it from the account menu.
+
+To stop it, run `docker compose down` in the same folder. Your data stays in the volume for next time.
