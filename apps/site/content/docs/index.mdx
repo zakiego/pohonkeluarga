@@ -5,21 +5,43 @@ description: Pohon Keluarga is a self-hosted family tree your whole family keeps
 
 Pohon Keluarga ("family tree" in Indonesian) is a web app for keeping a family tree with the people in it. You add people, link parents, children and partners, and see everyone on one canvas. Each card says how that person is related to whoever you're looking from: Kakek, Bibi, Sepupu, Besan.
 
-You run your own copy, for free on Cloudflare or as one Docker container, and the data lives in SQLite. [Self-hosting](/docs/self-hosting) helps you pick a path and walks through it step by step. The [quickstart](/docs/quickstart) tries it on your own computer first.
+![A family tree centered on Budi Rahman, with his parents above, his wife beside him and his three children below](/docs/screenshots/tree-canvas.webp)
 
-<ArchitectureDiagram>
-  Browsers and agents reach the Pohon Keluarga container through your proxy or tunnel. The container serves the app, this site and the MCP endpoint, and stores everything in one SQLite database over libSQL.
-</ArchitectureDiagram>
+## Start here
+
+New to all of this? Follow these in order. Each page explains every step, and you don't need to know how to code.
+
+1. Get your own copy running. [Self-hosting](/docs/self-hosting) helps you pick between Cloudflare (free, no server) and Docker, then walks through it. To try it on your laptop first, use the [quickstart](/docs/quickstart).
+2. Make your first tree and add the people you know. [The tree](/docs/tree) shows how.
+3. Invite your family, so they can see the tree or help fill it in. See [Sharing](/docs/sharing).
+
+## Words you'll see
+
+| Word | What it means |
+| --- | --- |
+| Tree | One family's people and how they're linked. You can have more than one. |
+| Center | The person the tree is drawn around. Every card's label says what they are to the center. |
+| Member | Someone you've invited to a tree, as a viewer, an editor or an owner. |
+| Self-hosting | Running your own copy of the app, so the data stays in your account. |
+| MCP | A way for an AI assistant like Claude to read and add to your tree for you. |
 
 ## What it does
 
-- Draws the tree. Generations go top to bottom, partners sit side by side, and smooth lines join parents to children. See [The tree](/docs/tree).
+- Draws the tree. Generations go top to bottom, partners sit side by side, and lines join parents to children. See [The tree](/docs/tree).
 - Names relatives. Pick anyone as the center, and every card renames itself from their point of view. See [Kinship names](/docs/kinship).
 - Keeps dates honest. A birth date can be a year (`1950`), a month (`1950-08`) or a full date (`1950-08-17`).
 - Shares safely. Every tree is private. Owners invite relatives as viewers or editors. See [Sharing](/docs/sharing).
 - Talks to agents. Claude and other MCP clients can read and add relatives with a personal token. See [MCP](/docs/mcp).
 
+## How it runs
+
+You run your own copy, for free on Cloudflare or as one Docker container, and the data lives in SQLite.
+
+<ArchitectureDiagram>
+  Browsers and agents reach the Pohon Keluarga container through your proxy or tunnel. The container serves the app, this site and the MCP endpoint, and stores everything in one SQLite database over libSQL.
+</ArchitectureDiagram>
+
 ## What it isn't
 
-- Not a hosted genealogy service. You run it, and your family's data stays on your machine.
+- Not a hosted genealogy service. You run it, and your family's data stays in your account.
 - Not a DNA or record-search tool. It holds what your family knows and writes down.
