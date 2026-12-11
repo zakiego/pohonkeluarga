@@ -1,5 +1,6 @@
 import { Outlet, createFileRoute, redirect, useMatch } from "@tanstack/react-router"
 import { AppHeader } from "@/components/app-header"
+import { AppShellContext } from "@/components/route-error"
 import { getViewer } from "@/functions/trees"
 
 export const Route = createFileRoute("/app")({
@@ -18,7 +19,9 @@ function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       {!onTree && <AppHeader />}
-      <Outlet />
+      <AppShellContext value={true}>
+        <Outlet />
+      </AppShellContext>
     </div>
   )
 }
