@@ -13,7 +13,7 @@
     "@ui-sdk/react": "0.1.0-beta.25",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "fumadocs-core": "16.20.6",
+    "fumadocs-core": "17.0.1",
     "fumadocs-mdx": "16.1.3",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.6",
     "geist": "1.9.2",
